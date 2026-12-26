@@ -88,7 +88,9 @@ final class LicenseIssuer
             ->where('domain', $domain)
             ->first();
 
-        if ($existing === null && $isStaging) {
+        $needsSeat = $existing === null || $existing->status !== 'active';
+
+        if ($needsSeat && $isStaging) {
             $activeStagingSeats = CloudActivation::query()
                 ->where('cloud_license_id', $license->id)
                 ->where('is_staging', true)
@@ -100,7 +102,7 @@ final class LicenseIssuer
             }
         }
 
-        if ($existing === null && ! $isStaging) {
+        if ($needsSeat && ! $isStaging) {
             $activePaidSeats = CloudActivation::query()
                 ->where('cloud_license_id', $license->id)
                 ->where('is_staging', false)

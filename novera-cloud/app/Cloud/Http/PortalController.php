@@ -240,7 +240,8 @@ final class PortalController extends Controller
             ->where('customer_email', $user->email)
             ->where('status', 'active')
             ->get()
-            ->contains(static fn (CloudLicense $l): bool => in_array($product->slug, $l->entitlements_json, true));
+            ->contains(static fn (CloudLicense $l): bool => ($l->expires_at === null || ! $l->expires_at->isPast())
+                && in_array($product->slug, $l->entitlements_json, true));
 
         if (! $hasLicense) {
             abort(403, 'لایسنس فعالی برای این محصول ندارید.');

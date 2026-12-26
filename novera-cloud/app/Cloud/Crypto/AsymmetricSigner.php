@@ -27,7 +27,7 @@ final class AsymmetricSigner
     {
         return function_exists('sodium_crypto_sign_keypair')
             && function_exists('sodium_crypto_sign')
-            && function_exists('sodium_crypto_sign_verify');
+            && function_exists('sodium_crypto_sign_verify_detached');
     }
 
     /**
