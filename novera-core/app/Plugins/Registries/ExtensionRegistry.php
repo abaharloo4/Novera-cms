@@ -20,9 +20,11 @@ final class ExtensionRegistry
         'routes' => [],
         'providers' => [],
         'admin_nav' => [],
+        'admin_resources' => [],
         'editor_bundles' => [],
         'permissions' => [],
         'template_slots' => [],
+        'reserved_routes' => [],
     ];
 
     /** @var array<string, string> */
@@ -33,9 +35,11 @@ final class ExtensionRegistry
         'routes' => 'core.routes.register',
         'providers' => 'core.providers.register',
         'admin_nav' => 'admin.nav.register',
+        'admin_resources' => 'admin.resources.register',
         'editor_bundles' => 'builder.editor.extend',
         'permissions' => 'core.permissions.register',
         'template_slots' => 'theme.slots.register',
+        'reserved_routes' => 'core.routes.register',
     ];
 
     public function registerPlugin(PluginManifest $manifest): void
@@ -96,5 +100,44 @@ final class ExtensionRegistry
     public function get(string $point, string $key): mixed
     {
         return $this->extensions[$point][$key]['definition'] ?? null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function reservedRoutePrefixes(): array
+    {
+        $prefixes = ['admin', 'livewire', 'filament', 'api', 'up', 'account'];
+        foreach ($this->all('reserved_routes') as $entry) {
+            $def = is_array($entry) ? ($entry['definition'] ?? null) : null;
+            if (is_string($def) && preg_match('/^[a-z0-9\-]+$/', $def) === 1) {
+                $prefixes[] = $def;
+            } elseif (is_array($def)) {
+                foreach ($def as $item) {
+                    if (is_string($item) && preg_match('/^[a-z0-9\-]+$/', $item) === 1) {
+                        $prefixes[] = $item;
+                    }
+                }
+            }
+        }
+
+        return array_values(array_unique($prefixes));
+    }
+
+    /**
+     * @return list<class-string>
+     */
+    public function pluginAdminResources(): array
+    {
+        /** @var list<class-string> $resources */
+        $resources = [];
+        foreach ($this->all('admin_resources') as $entry) {
+            $def = is_array($entry) ? ($entry['definition'] ?? null) : null;
+            if (is_string($def) && class_exists($def)) {
+                $resources[] = $def;
+            }
+        }
+
+        return $resources;
     }
 }

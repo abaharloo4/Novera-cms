@@ -6,10 +6,13 @@ namespace App\Plugins;
 
 use App\Core\Contracts\ModuleManifest;
 use App\Core\Contracts\ModuleRegistryInterface;
+use App\Core\Models\Permission;
 use App\PageBuilder\Domain\BlockDefinition;
 use App\PageBuilder\Domain\BlockRegistry;
 use App\Plugins\Registries\ExtensionRegistry;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
+use Throwable;
 
 final class PluginsServiceProvider extends ServiceProvider
 {
@@ -44,6 +47,39 @@ final class PluginsServiceProvider extends ServiceProvider
             if (is_array($entry) && ($entry['definition'] ?? null) instanceof BlockDefinition) {
                 $blockRegistry->register($entry['definition']);
             }
+        }
+
+        $this->syncPluginPermissions($extensionRegistry);
+    }
+
+    private function syncPluginPermissions(ExtensionRegistry $registry): void
+    {
+        try {
+            if (! Schema::hasTable('permissions')) {
+                return;
+            }
+
+            foreach ($registry->all('permissions') as $permKey => $entry) {
+                if (! is_array($entry)) {
+                    continue;
+                }
+                $source = is_string($entry['source'] ?? null) ? $entry['source'] : 'plugin';
+                $def = $entry['definition'] ?? null;
+                $slug = is_array($def) && is_string($def['slug'] ?? null) ? $def['slug'] : (string) $permKey;
+                $name = is_array($def) && is_string($def['name'] ?? null) ? $def['name'] : $slug;
+                $module = is_array($def) && is_string($def['module'] ?? null) ? $def['module'] : $source;
+
+                if ($slug === '') {
+                    continue;
+                }
+
+                Permission::query()->firstOrCreate(
+                    ['slug' => $slug],
+                    ['name' => $name, 'module' => $module],
+                );
+            }
+        } catch (Throwable) {
+            // Ignore during early boot/migrations
         }
     }
 }

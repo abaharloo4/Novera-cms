@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\PageBuilder\Domain;
 
 use App\Core\Contracts\HookBusInterface;
+use App\Plugins\Registries\ExtensionRegistry;
 
 final class SlotHydrator
 {
     public function __construct(
         private readonly HookBusInterface $hooks,
+        private readonly ?ExtensionRegistry $extensions = null,
     ) {}
 
     /**
@@ -26,6 +28,20 @@ final class SlotHydrator
 
         /** @var array<string, string> $slots */
         $slots = $this->hooks->applyFilters('builder.render.slots', [], $context, $dynamicSlots);
+
+        if ($this->extensions !== null) {
+            foreach ($this->extensions->all('template_slots') as $slotKey => $entry) {
+                $def = is_array($entry) ? ($entry['definition'] ?? null) : null;
+                if (is_callable($def)) {
+                    $rendered = $def($context, $dynamicSlots[$slotKey] ?? []);
+                    if (is_string($rendered)) {
+                        $slots[$slotKey] = $rendered;
+                    }
+                } elseif (is_string($def)) {
+                    $slots[$slotKey] = $def;
+                }
+            }
+        }
 
         $hydrated = (string) preg_replace_callback(
             '/<!--\s*@novera:slot:([a-zA-Z0-9_\-\.:]+)\s*-->/',

@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\ContentController;
 use App\Http\Controllers\Api\CoreDataController;
 use App\Http\Controllers\Api\MediaController;
 use App\Http\Controllers\Api\WebhookController;
+use App\Plugins\Registries\ExtensionRegistry;
 use Illuminate\Support\Facades\Route;
 
 // Auth routes — no authentication required (login/logout/refresh)
@@ -79,3 +80,20 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 Route::get('/v1/login', function () {
     return response()->json(['message' => 'Unauthenticated.'], 401);
 })->name('login');
+
+// Plugin-registered API routes
+try {
+    $extRegistry = app(ExtensionRegistry::class);
+    foreach ($extRegistry->all('routes') as $entry) {
+        $def = is_array($entry) ? ($entry['definition'] ?? null) : null;
+        if (is_array($def) && ($def['channel'] ?? 'web') === 'api') {
+            if (is_callable($def['register'] ?? null)) {
+                ($def['register'])();
+            } elseif (is_string($def['file'] ?? null) && is_file($def['file'])) {
+                require $def['file'];
+            }
+        }
+    }
+} catch (Throwable) {
+    // Ignore during early bootstrap
+}

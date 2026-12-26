@@ -9,6 +9,7 @@ use App\Ops\Actions\HealthChecker;
 use App\Ops\Http\Controllers\InstallerController;
 use App\Ops\Http\SecurityHeadersMiddleware;
 use App\PageBuilder\Http\PageBuilderController;
+use App\Plugins\Registries\ExtensionRegistry;
 use App\Themes\Http\StorefrontController;
 use Illuminate\Support\Facades\Route;
 
@@ -64,11 +65,33 @@ Route::middleware(['web', SetLocaleMiddleware::class, SecurityHeadersMiddleware:
             });
         });
 
+        // Plugin-registered web routes (loaded before dynamic catch-all routes)
+        try {
+            $extRegistry = app(ExtensionRegistry::class);
+            foreach ($extRegistry->all('routes') as $entry) {
+                $def = is_array($entry) ? ($entry['definition'] ?? null) : null;
+                if (is_array($def) && ($def['channel'] ?? 'web') === 'web') {
+                    if (is_callable($def['register'] ?? null)) {
+                        ($def['register'])();
+                    } elseif (is_string($def['file'] ?? null) && is_file($def['file'])) {
+                        require $def['file'];
+                    }
+                } elseif (is_callable($def)) {
+                    $def();
+                } elseif (is_string($def) && is_file($def)) {
+                    require $def;
+                }
+            }
+            $reservedPattern = implode('|', array_map(static fn (string $p): string => preg_quote($p, '/'), $extRegistry->reservedRoutePrefixes()));
+        } catch (Throwable) {
+            $reservedPattern = 'admin|livewire|filament|api|up|account';
+        }
+
         Route::get('/{postType}/{slug}', [StorefrontController::class, 'singleEntry'])
             ->where('postType', '[a-z0-9\-]+')
             ->name('novera.entry.show');
         Route::get('/{postType}', [StorefrontController::class, 'archiveOrPage'])
-            ->where('postType', '^(?!admin|livewire|filament|api|up|shop|cart|checkout|account)[a-zA-Z0-9\p{Arabic}\-_]+$')
+            ->where('postType', '^(?!'.$reservedPattern.')[a-zA-Z0-9\p{Arabic}\-_]+$')
             ->name('novera.archive');
     });
 

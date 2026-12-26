@@ -38,6 +38,7 @@ class AdminPanelProvider extends PanelProvider
                 'gray' => Color::Slate,
             ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
+            ->resources($this->pluginAdminResources())
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->pages([
                 Dashboard::class,
@@ -90,5 +91,18 @@ class AdminPanelProvider extends PanelProvider
         }
 
         return $items;
+    }
+
+    /**
+     * @return list<class-string<\Filament\Resources\Resource>>
+     */
+    private function pluginAdminResources(): array
+    {
+        try {
+            /** @var list<class-string<\Filament\Resources\Resource>> */
+            return app(ExtensionRegistry::class)->pluginAdminResources();
+        } catch (\Throwable) {
+            return [];
+        }
     }
 }
