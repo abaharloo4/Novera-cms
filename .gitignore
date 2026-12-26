@@ -1,0 +1,42 @@
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+auth.json
+
+# Local Databases & Archives
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+*.zip
+*.tar.gz
+
+# Dependencies & Caches
+vendor/
+node_modules/
+.phpunit.cache/
+.phpunit.result.cache
+storage/logs/*
+!storage/logs/.gitkeep
+storage/framework/cache/*
+!storage/framework/cache/.gitkeep
+storage/framework/sessions/*
+!storage/framework/sessions/.gitkeep
+storage/framework/views/*
+!storage/framework/views/.gitkeep
+public/hot
+public/storage
+*.log
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.cursor/
+.codex/
+.zed/
+.nova/

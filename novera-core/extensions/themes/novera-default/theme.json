@@ -1,0 +1,9 @@
+{
+  "id": "novera-default",
+  "name": "Novera Default Persian",
+  "version": "0.1.0",
+  "author": "Novera CMS",
+  "min_core": "0.1.0",
+  "rtl": true,
+  "supports": ["dark-mode", "child-theme", "page-builder", "multilingual"]
+}

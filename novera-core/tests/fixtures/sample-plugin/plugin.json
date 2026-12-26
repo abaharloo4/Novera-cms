@@ -1,0 +1,13 @@
+{
+  "id": "acme/sample-ext",
+  "name": "Sample Extension Fixture",
+  "version": "1.0.0",
+  "core_compat": ">=0.1.0",
+  "capabilities": [
+    "core.routes.register",
+    "admin.nav.register",
+    "builder.blocks.register",
+    "core.permissions.register",
+    "theme.slots.register"
+  ]
+}

@@ -1,0 +1,385 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Novera CMS API",
+    "description": "API v1 for Novera CMS — Persian-first open-source CMS. All endpoints require Sanctum authentication with token abilities intersected against user RBAC permissions.",
+    "version": "1.0.0",
+    "contact": {
+      "name": "Novera CMS",
+      "url": "https://novera.ir"
+    },
+    "license": {
+      "name": "Proprietary",
+      "url": "https://novera.ir/license"
+    }
+  },
+  "servers": [
+    {
+      "url": "{protocol}://{host}/api/v1",
+      "variables": {
+        "protocol": {
+          "enum": ["http", "https"],
+          "default": "https"
+        },
+        "host": {
+          "default": "localhost:8000"
+        }
+      }
+    }
+  ],
+  "paths": {
+    "/auth/login": {
+      "post": {
+        "summary": "Authenticate and obtain API token",
+        "operationId": "authLogin",
+        "tags": ["auth"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email", "password"],
+                "properties": {
+                  "email": { "type": "string", "format": "email" },
+                  "password": { "type": "string", "format": "password" },
+                  "device_name": { "type": "string", "maxLength": 255 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Token issued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "access_token": { "type": "string" },
+                    "token_type": { "type": "string" },
+                    "user": {
+                      "type": "object",
+                      "properties": {
+                        "id": { "type": "integer" },
+                        "name": { "type": "string" },
+                        "email": { "type": "string" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Invalid credentials" },
+          "429": { "description": "Rate limit exceeded" }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "summary": "Revoke current token",
+        "operationId": "authLogout",
+        "tags": ["auth"],
+        "security": [{ "sanctum": [] }],
+        "responses": {
+          "200": { "description": "Logged out" },
+          "401": { "description": "Unauthenticated" }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "summary": "Get current authenticated user",
+        "operationId": "authMe",
+        "tags": ["auth"],
+        "security": [{ "sanctum": [] }],
+        "responses": {
+          "200": {
+            "description": "User profile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "integer" },
+                    "name": { "type": "string" },
+                    "email": { "type": "string" },
+                    "roles": { "type": "array", "items": { "type": "string" } },
+                    "permissions": { "type": "array", "items": { "type": "string" } }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Unauthenticated" }
+        }
+      }
+    },
+    "/entries": {
+      "get": {
+        "summary": "List published entries",
+        "operationId": "entriesIndex",
+        "tags": ["content"],
+        "security": [{ "sanctum": [] }],
+        "parameters": [
+          { "name": "post_type", "in": "query", "schema": { "type": "string", "default": "post" } },
+          { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 } },
+          { "name": "per_page", "in": "query", "schema": { "type": "integer", "default": 15 } }
+        ],
+        "responses": {
+          "200": { "description": "Paginated entries" },
+          "403": { "description": "Missing entries.read ability" },
+          "401": { "description": "Unauthenticated" }
+        }
+      },
+      "post": {
+        "summary": "Create an entry",
+        "operationId": "entriesStore",
+        "tags": ["content"],
+        "security": [{ "sanctum": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["post_type_slug", "locale", "title", "slug"],
+                "properties": {
+                  "post_type_slug": { "type": "string" },
+                  "locale": { "type": "string", "maxLength": 2 },
+                  "title": { "type": "string", "maxLength": 255 },
+                  "slug": { "type": "string", "maxLength": 255 },
+                  "content_html": { "type": "string" },
+                  "status": { "type": "string", "enum": ["draft", "scheduled", "published", "archived"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Entry created" },
+          "403": { "description": "Missing entries.write ability" },
+          "401": { "description": "Unauthenticated" }
+        }
+      }
+    },
+    "/entries/{entry}": {
+      "get": {
+        "summary": "Get a single entry",
+        "operationId": "entriesShow",
+        "tags": ["content"],
+        "security": [{ "sanctum": [] }],
+        "parameters": [
+          { "name": "entry", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": { "description": "Entry data" },
+          "404": { "description": "Not found" },
+          "401": { "description": "Unauthenticated" }
+        }
+      },
+      "put": {
+        "summary": "Update an entry",
+        "operationId": "entriesUpdate",
+        "tags": ["content"],
+        "security": [{ "sanctum": [] }],
+        "parameters": [
+          { "name": "entry", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": { "description": "Entry updated" },
+          "403": { "description": "Missing entries.write ability" },
+          "401": { "description": "Unauthenticated" }
+        }
+      },
+      "delete": {
+        "summary": "Delete an entry",
+        "operationId": "entriesDestroy",
+        "tags": ["content"],
+        "security": [{ "sanctum": [] }],
+        "parameters": [
+          { "name": "entry", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": { "description": "Entry deleted" },
+          "403": { "description": "Missing entries.write ability" },
+          "401": { "description": "Unauthenticated" }
+        }
+      }
+    },
+    "/media": {
+      "get": {
+        "summary": "List media items",
+        "operationId": "mediaIndex",
+        "tags": ["media"],
+        "security": [{ "sanctum": [] }],
+        "responses": {
+          "200": { "description": "Media list" },
+          "403": { "description": "Missing media.read ability" },
+          "401": { "description": "Unauthenticated" }
+        }
+      },
+      "post": {
+        "summary": "Upload media",
+        "operationId": "mediaStore",
+        "tags": ["media"],
+        "security": [{ "sanctum": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["file"],
+                "properties": {
+                  "file": { "type": "string", "format": "binary" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Media uploaded" },
+          "403": { "description": "Missing media.write ability" },
+          "401": { "description": "Unauthenticated" }
+        }
+      }
+    },
+    "/settings": {
+      "get": {
+        "summary": "List settings (encrypted values masked)",
+        "operationId": "settingsIndex",
+        "tags": ["settings"],
+        "security": [{ "sanctum": [] }],
+        "parameters": [
+          { "name": "scope", "in": "query", "schema": { "type": "string", "default": "global" } }
+        ],
+        "responses": {
+          "200": { "description": "Settings" },
+          "403": { "description": "Missing settings.read ability" },
+          "401": { "description": "Unauthenticated" }
+        }
+      }
+    },
+    "/taxonomies": {
+      "get": {
+        "summary": "List taxonomies",
+        "operationId": "taxonomiesIndex",
+        "tags": ["core-data"],
+        "security": [{ "sanctum": [] }],
+        "responses": {
+          "200": { "description": "Taxonomies" },
+          "401": { "description": "Unauthenticated" }
+        }
+      }
+    },
+    "/menus": {
+      "get": {
+        "summary": "List menus with items",
+        "operationId": "menusIndex",
+        "tags": ["core-data"],
+        "security": [{ "sanctum": [] }],
+        "responses": {
+          "200": { "description": "Menus" },
+          "401": { "description": "Unauthenticated" }
+        }
+      }
+    },
+    "/webhooks": {
+      "get": {
+        "summary": "List webhook endpoints",
+        "operationId": "webhooksIndex",
+        "tags": ["webhooks"],
+        "security": [{ "sanctum": [] }],
+        "responses": {
+          "200": { "description": "Webhook endpoints" },
+          "403": { "description": "Missing webhooks.manage ability" },
+          "401": { "description": "Unauthenticated" }
+        }
+      },
+      "post": {
+        "summary": "Register a webhook endpoint",
+        "operationId": "webhooksStore",
+        "tags": ["webhooks"],
+        "security": [{ "sanctum": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["url", "events", "secret"],
+                "properties": {
+                  "url": { "type": "string", "format": "uri" },
+                  "events": { "type": "array", "items": { "type": "string" } },
+                  "secret": { "type": "string", "minLength": 16 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Webhook registered" },
+          "403": { "description": "Missing webhooks.manage ability" },
+          "401": { "description": "Unauthenticated" }
+        }
+      }
+    },
+    "/webhooks/{webhook}": {
+      "delete": {
+        "summary": "Delete a webhook endpoint",
+        "operationId": "webhooksDestroy",
+        "tags": ["webhooks"],
+        "security": [{ "sanctum": [] }],
+        "parameters": [
+          { "name": "webhook", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": { "description": "Deleted" },
+          "403": { "description": "Missing webhooks.manage ability" },
+          "401": { "description": "Unauthenticated" }
+        }
+      }
+    }
+  },
+  "webhooks": {
+    "webhookDelivery": {
+      "post": {
+        "description": "Webhook delivery with HMAC-SHA256 signature",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": { "type": "object" }
+            }
+          }
+        },
+        "headers": {
+          "X-Webhook-Signature": {
+            "description": "HMAC-SHA256 signature: t={timestamp},v1={signature}",
+            "schema": { "type": "string" }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "sanctum": {
+        "type": "http",
+        "scheme": "bearer",
+        "format": "jwt",
+        "description": "Sanctum personal access token. Include as: Authorization: Bearer <token>"
+      }
+    }
+  },
+  "tags": [
+    { "name": "auth", "description": "Authentication endpoints" },
+    { "name": "content", "description": "Content / CPT entries" },
+    { "name": "media", "description": "Media library" },
+    { "name": "settings", "description": "Typed settings (encrypted values masked)" },
+    { "name": "core-data", "description": "Taxonomies and menus" },
+    { "name": "webhooks", "description": "Webhook endpoint management" }
+  ]
+}

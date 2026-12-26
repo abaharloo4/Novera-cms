@@ -1,0 +1,20 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Block direct HTTP access to sensitive Core files & directories in public_html/
+    RewriteRule ^(\.env|\.git|composer\.(json|lock)|artisan|phpunit\.xml|phpstan\.neon|pint\.json) - [F,L,NC]
+    RewriteRule ^(app|bootstrap|config|database|resources|routes|storage|tests|vendor|deploy)/ - [F,L,NC]
+    RewriteRule ^extensions/[^/]+/[^/]+/(src|config|migrations|tests)/ - [F,L,NC]
+
+    # Serve existing public assets cleanly
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteCond %{DOCUMENT_ROOT}/public%{REQUEST_URI} -f
+    RewriteRule ^(.*)$ public/$1 [L]
+
+    # Route all other requests to front controller
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ public/index.php [L]
+</IfModule>
+
+Options -Indexes

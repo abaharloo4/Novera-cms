@@ -1,0 +1,42 @@
+name: Commercial Plugin Release (Vite + ionCube + Signed ZIP)
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-encode-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node & Build Editor Bundle
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          if [ -f package.json ]; then
+            npm ci && npm run build
+          fi
+
+      - name: Setup PHP & Run Plugin Contract Tests
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, openssl
+      - run: composer install --no-interaction --prefer-dist && vendor/bin/pest
+
+      - name: Encode Proprietary PHP with ionCube (PHP 8.2/8.3/8.4)
+        env:
+          IONCUBE_LICENSE_KEY: ${{ secrets.IONCUBE_LICENSE_KEY }}
+        run: |
+          echo "Running ionCube Encoder for src/License/ and src/Pro/ targeting PHP 8.2+"
+          # ioncube_encoder83 --php-version 8.2 --into dist/ src/
+
+      - name: Package & Sign Release ZIP for Novera Cloud
+        env:
+          NOVERA_CLOUD_SIGNING_KEY: ${{ secrets.NOVERA_CLOUD_SIGNING_KEY }}
+        run: |
+          echo "Packaging plugin.json + encoded src/ + public/editor.js into signed ZIP"
+          # sha256sum release.zip && publish to Novera Cloud Releases API

@@ -1,0 +1,10 @@
+{
+  "id": "novera-store",
+  "name": "Novera Store Persian",
+  "version": "1.0.0",
+  "author": "Novera CMS",
+  "min_core": "0.1.0",
+  "parent": "novera-default",
+  "rtl": true,
+  "supports": ["dark-mode", "commerce", "page-builder", "multilingual"]
+}

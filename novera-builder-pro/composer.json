@@ -1,0 +1,29 @@
+{
+  "name": "novera/builder-pro",
+  "description": "Novera Builder Pro — Commercial Elementor-Pro-equivalent plugin for Novera CMS",
+  "type": "library",
+  "license": "proprietary",
+  "require": {
+    "php": "^8.3",
+    "ext-openssl": "*"
+  },
+  "require-dev": {
+    "pestphp/pest": "^4.7",
+    "phpstan/phpstan": "^2.3",
+    "laravel/pint": "^1.32"
+  },
+  "autoload": {
+    "psr-4": {
+      "Novera\\BuilderPro\\": "src/",
+      "Novera\\LicenseGuard\\": "packages/license-guard/src/"
+    }
+  },
+  "config": {
+    "allow-plugins": {
+      "pestphp/pest-plugin": true
+    },
+    "platform": {
+      "php": "8.3.0"
+    }
+  }
+}

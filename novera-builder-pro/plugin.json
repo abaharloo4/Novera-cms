@@ -1,0 +1,29 @@
+{
+  "id": "novera/builder-pro",
+  "name": "Novera Builder Pro",
+  "version": "1.0.0",
+  "core_compat": ">=0.1.0",
+  "dependencies": [],
+  "capabilities": [
+    "core.providers.register",
+    "builder.blocks.register",
+    "builder.templates.register",
+    "builder.datasources.register",
+    "builder.editor.extend"
+  ],
+  "editor_bundles": [
+    "public/editor.js"
+  ],
+  "requires_ioncube": true,
+  "license_product_id": "builder-pro",
+  "autoload": {
+    "psr-4": {
+      "Novera\\BuilderPro\\": "src/",
+      "Novera\\BuilderPro\\Bootstrap\\": "bootstrap/",
+      "Novera\\LicenseGuard\\": "packages/license-guard/src/"
+    }
+  },
+  "providers": [
+    "Novera\\BuilderPro\\Bootstrap\\BuilderProServiceProvider"
+  ]
+}
