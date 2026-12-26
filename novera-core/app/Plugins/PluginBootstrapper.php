@@ -140,6 +140,36 @@ final class PluginBootstrapper
         File::copyDirectory($sourcePublic, $targetPublic);
     }
 
+    public function assetUrl(string $slug, string $relativePath): string
+    {
+        $cleanPath = ltrim(str_replace('\\', '/', $relativePath), '/');
+        $version = Plugin::query()->where('slug', $slug)->value('version');
+        $url = asset('plugins/'.$slug.'/'.$cleanPath);
+
+        if (is_string($version) && $version !== '') {
+            return $url.'?v='.rawurlencode($version);
+        }
+
+        return $url;
+    }
+
+    /**
+     * @template TReturn
+     *
+     * @param  callable(): TReturn  $callback
+     * @return TReturn|null
+     */
+    public function runIsolated(Application $app, Plugin $plugin, callable $callback): mixed
+    {
+        try {
+            return $callback();
+        } catch (Throwable $e) {
+            $this->recordFailure($app, $plugin, $e);
+
+            return null;
+        }
+    }
+
     private function canQueryPlugins(): bool
     {
         try {

@@ -230,6 +230,109 @@ final class PluginManager
         return $plugin;
     }
 
+    public function uninstall(Plugin $plugin, bool $purgeData = false): void
+    {
+        $activeDependents = Plugin::query()
+            ->where('status', 'active')
+            ->where('slug', '!=', $plugin->slug)
+            ->get()
+            ->filter(static function (Plugin $other) use ($plugin): bool {
+                $deps = $other->manifest_json['dependencies'] ?? [];
+
+                return is_array($deps) && in_array($plugin->slug, $deps, true);
+            });
+
+        if ($activeDependents->isNotEmpty()) {
+            $names = $activeDependents->pluck('slug')->implode(', ');
+            throw new RuntimeException("Cannot uninstall [{$plugin->slug}] because active plugins depend on it: {$names}.");
+        }
+
+        if ($plugin->status === 'active') {
+            $this->deactivate($plugin);
+        }
+
+        $bootstrapper = app(PluginBootstrapper::class);
+        $pluginPath = $bootstrapper->resolvePluginPath($plugin->slug);
+
+        if ($purgeData && $pluginPath !== null) {
+            $migrationsPath = $pluginPath.DIRECTORY_SEPARATOR.'database'.DIRECTORY_SEPARATOR.'migrations';
+            if (is_dir($migrationsPath)) {
+                Artisan::call('migrate:rollback', [
+                    '--path' => $migrationsPath,
+                    '--realpath' => true,
+                    '--force' => true,
+                ]);
+            }
+        }
+
+        if ($pluginPath !== null && is_dir($pluginPath)) {
+            File::deleteDirectory($pluginPath);
+        }
+
+        $publicPath = public_path('plugins'.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $plugin->slug));
+        if (is_dir($publicPath)) {
+            File::deleteDirectory($publicPath);
+        }
+
+        $slug = $plugin->slug;
+        $plugin->delete();
+
+        $this->audit->record('plugin.uninstalled', 'plugin', $slug, after: ['purge_data' => $purgeData]);
+    }
+
+    public function updateFromZip(Plugin $plugin, string $zipPath, ?string $expectedSha256 = null): Plugin
+    {
+        $wasActive = $plugin->status === 'active';
+        $oldAttributes = $plugin->getAttributes();
+        $bootstrapper = app(PluginBootstrapper::class);
+        $pluginPath = $bootstrapper->resolvePluginPath($plugin->slug);
+        $backupDir = null;
+
+        if ($pluginPath !== null && is_dir($pluginPath)) {
+            $backupDir = storage_path('app/tmp-plugin-backup-'.bin2hex(random_bytes(8)));
+            File::copyDirectory($pluginPath, $backupDir);
+        }
+
+        try {
+            $updated = $this->installFromZip($zipPath, $expectedSha256);
+
+            if ($wasActive) {
+                $updated = $this->activate($updated);
+            }
+
+            $bootstrapper->publishAssets($updated->slug, force: true);
+            $this->audit->record('plugin.updated', 'plugin', $updated->slug, after: [
+                'from_version' => $oldAttributes['version'] ?? null,
+                'to_version' => $updated->version,
+            ]);
+
+            return $updated;
+        } catch (\Throwable $e) {
+            if ($backupDir !== null && is_dir($backupDir)) {
+                $targetDir = base_path('extensions/plugins/'.$plugin->slug);
+                File::deleteDirectory($targetDir);
+                File::ensureDirectoryExists(dirname($targetDir));
+                File::moveDirectory($backupDir, $targetDir);
+                $bootstrapper->publishAssets($plugin->slug, force: true);
+            }
+
+            Plugin::query()->whereKey($plugin->id)->update([
+                'name' => $oldAttributes['name'] ?? $plugin->name,
+                'version' => $oldAttributes['version'] ?? $plugin->version,
+                'status' => $oldAttributes['status'] ?? $plugin->status,
+                'manifest_json' => $oldAttributes['manifest_json'] ?? $plugin->manifest_json,
+            ]);
+
+            $this->audit->record('plugin.update_rolled_back', 'plugin', $plugin->slug, after: ['error' => $e->getMessage()]);
+
+            throw $e;
+        } finally {
+            if ($backupDir !== null && is_dir($backupDir)) {
+                File::deleteDirectory($backupDir);
+            }
+        }
+    }
+
     public function recordFatalError(Plugin $plugin, string $error, int $circuitBreakerThreshold = 5): Plugin
     {
         $count = $plugin->error_count + 1;
