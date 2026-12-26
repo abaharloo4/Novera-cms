@@ -36,7 +36,7 @@ final class FormService
 
         foreach ($form->fields_json as $field) {
             $name = $field['name'];
-            if (! is_string($name) || $name === '') {
+            if ($name === '') {
                 continue;
             }
             $allowedKeys[] = $name;
@@ -99,7 +99,7 @@ final class FormService
     {
         $headers = ['id', 'created_at', 'ip_address'];
         foreach ($form->fields_json as $field) {
-            if (is_string($field['name'] ?? null) && $field['name'] !== '') {
+            if ($field['name'] !== '') {
                 $headers[] = $field['name'];
             }
         }
@@ -109,17 +109,18 @@ final class FormService
             return '';
         }
 
-        fputcsv($stream, $headers);
+        fputcsv($stream, array_map($this->sanitizeCsvCell(...), $headers));
         foreach ($form->submissions()->orderBy('id')->cursor() as $submission) {
             $row = [
-                $submission->id,
-                $submission->created_at?->toIso8601String() ?? '',
+                (string) $submission->id,
+                $submission->created_at !== null ? $submission->created_at->toIso8601String() : '',
                 $submission->ip_address ?? '',
             ];
             foreach ($form->fields_json as $field) {
-                $name = $field['name'] ?? '';
+                $name = $field['name'];
                 $val = $submission->payload_json[$name] ?? '';
-                $row[] = is_scalar($val) ? (string) $val : json_encode($val, JSON_UNESCAPED_UNICODE);
+                $raw = is_scalar($val) ? (string) $val : (string) json_encode($val, JSON_UNESCAPED_UNICODE);
+                $row[] = $this->sanitizeCsvCell($raw);
             }
             fputcsv($stream, $row);
         }
@@ -129,5 +130,14 @@ final class FormService
         fclose($stream);
 
         return $csv;
+    }
+
+    private function sanitizeCsvCell(string $value): string
+    {
+        if ($value !== '' && in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+            return "'".$value;
+        }
+
+        return $value;
     }
 }

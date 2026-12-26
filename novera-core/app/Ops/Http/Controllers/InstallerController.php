@@ -122,15 +122,24 @@ final class InstallerController extends Controller
         config(['database.default' => $connection]);
 
         if ($connection === 'sqlite') {
-            $dbPath = (string) $data['db_database'];
-            if ($dbPath !== ':memory:') {
-                $dbDir = dirname($dbPath);
-                if (! is_dir($dbDir)) {
-                    mkdir($dbDir, 0775, true);
-                }
-                if (! is_file($dbPath)) {
-                    touch($dbPath);
-                }
+            $rawPath = trim((string) $data['db_database']);
+            if ($rawPath === ':memory:') {
+                config(["database.connections.{$connection}.database" => ':memory:']);
+
+                return;
+            }
+
+            if (str_contains($rawPath, '..') || str_contains($rawPath, "\0")) {
+                throw new \InvalidArgumentException('مسیر فایل پایگاه داده SQLite نامعتبر است.');
+            }
+
+            $dbPath = $this->resolveSafeSqlitePath($rawPath);
+            $dbDir = dirname($dbPath);
+            if (! is_dir($dbDir)) {
+                mkdir($dbDir, 0775, true);
+            }
+            if (! is_file($dbPath)) {
+                touch($dbPath);
             }
             config(["database.connections.{$connection}.database" => $dbPath]);
 
@@ -225,5 +234,25 @@ final class InstallerController extends Controller
         );
 
         $documents->publish($home, (string) $authorId);
+    }
+
+    private function resolveSafeSqlitePath(string $rawPath): string
+    {
+        $normalized = str_replace('\\', '/', $rawPath);
+        $allowedRoots = [
+            rtrim(str_replace('\\', '/', database_path()), '/'),
+            rtrim(str_replace('\\', '/', storage_path()), '/'),
+        ];
+
+        $isAbsolute = str_starts_with($normalized, '/') || preg_match('/^[a-zA-Z]:\//', $normalized) === 1;
+        $candidate = $isAbsolute ? $normalized : $allowedRoots[0].'/'.ltrim($normalized, '/');
+
+        foreach ($allowedRoots as $root) {
+            if ($candidate === $root || str_starts_with($candidate, $root.'/')) {
+                return $candidate;
+            }
+        }
+
+        throw new \InvalidArgumentException('فایل SQLite باید داخل پوشه database یا storage باشد.');
     }
 }

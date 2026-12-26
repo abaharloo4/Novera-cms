@@ -45,6 +45,16 @@ it('validates form submissions, blocks honeypot bots, queues admin notification,
     $csv = $service->exportCsv($form);
     expect($csv)->toContain('full_name,email,message');
     expect($csv)->toContain('sara@example.com');
+
+    // CSV formula injection must be neutralized with leading single quote
+    $service->submit($form, [
+        'full_name' => "=CMD|' /C calc'!A0",
+        'email' => 'attacker@example.com',
+        'message' => '+1+1',
+    ]);
+    $csvAfterFormula = $service->exportCsv($form);
+    expect($csvAfterFormula)->toContain("'=CMD|' /C calc'!A0");
+    expect($csvAfterFormula)->toContain("'+1+1");
 });
 
 it('stores polymorphic comments with replies and approved scope', function (): void {

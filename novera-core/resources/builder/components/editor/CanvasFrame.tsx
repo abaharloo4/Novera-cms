@@ -179,7 +179,7 @@ document.addEventListener('dblclick',function(e){var fieldEl=e.target.closest('[
             <iframe
                 ref={iframeRef}
                 title="Novera Page Builder Canvas"
-                sandbox="allow-scripts allow-same-origin"
+                sandbox="allow-scripts"
                 srcDoc={canvasSrcDoc}
                 style={{ inlineSize: VIEWPORT_WIDTHS[viewport] }}
                 className="h-full rounded-lg border border-stone-300 bg-white shadow-sm transition-all"
