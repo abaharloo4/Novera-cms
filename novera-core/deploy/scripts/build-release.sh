@@ -38,6 +38,15 @@ rsync -a --delete \
     --exclude='bootstrap/cache/*' \
     "$CORE_DIR/" "$RELEASE_DIR/"
 
+# Ensure runtime directories exist after rsync
+mkdir -p \
+    "$RELEASE_DIR/storage/app/public" \
+    "$RELEASE_DIR/storage/framework/cache/data" \
+    "$RELEASE_DIR/storage/framework/sessions" \
+    "$RELEASE_DIR/storage/framework/views" \
+    "$RELEASE_DIR/storage/logs" \
+    "$RELEASE_DIR/bootstrap/cache"
+
 # Install production Composer dependencies
 echo "📥 Installing Composer dependencies (production)..."
 cd "$RELEASE_DIR"
@@ -47,8 +56,13 @@ composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
 echo "🎨 Building frontend assets..."
 cd "$RELEASE_DIR"
 if [ -f package.json ]; then
-    npm ci --production 2>/dev/null || true
-    npm run build 2>/dev/null || echo "⚠️  Vite build skipped (no build script or failed)"
+    npm ci
+    npm run build
+fi
+
+if [ ! -f "$RELEASE_DIR/public/build/manifest.json" ]; then
+    echo "❌ Vite build failed: public/build/manifest.json not found." >&2
+    exit 1
 fi
 
 # Create ZIP
