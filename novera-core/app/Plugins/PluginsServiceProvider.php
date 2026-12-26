@@ -17,11 +17,17 @@ final class PluginsServiceProvider extends ServiceProvider
     {
         $this->app->singleton(ExtensionRegistry::class, static fn (): ExtensionRegistry => new ExtensionRegistry);
         $this->app->singleton(PluginBootstrapper::class, static fn (): PluginBootstrapper => new PluginBootstrapper);
+
+        $this->app->booting(function (): void {
+            $this->app->make(PluginBootstrapper::class)->bootstrap(
+                $this->app,
+                $this->app->make(ExtensionRegistry::class),
+            );
+        });
     }
 
     public function boot(
         ModuleRegistryInterface $registry,
-        PluginBootstrapper $bootstrapper,
         ExtensionRegistry $extensionRegistry,
     ): void {
         $registry->register(new ModuleManifest(
@@ -32,8 +38,6 @@ final class PluginsServiceProvider extends ServiceProvider
             isCore: true,
             provider: self::class,
         ));
-
-        $bootstrapper->bootstrap($this->app, $extensionRegistry);
 
         $blockRegistry = $this->app->make(BlockRegistry::class);
         foreach ($extensionRegistry->all('blocks') as $entry) {

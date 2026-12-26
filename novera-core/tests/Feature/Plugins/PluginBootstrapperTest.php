@@ -7,6 +7,7 @@ use App\Plugins\Domain\PluginManifest;
 use App\Plugins\PluginBootstrapper;
 use App\Plugins\Registries\ExtensionRegistry;
 use Illuminate\Support\Facades\File;
+use Test\SamplePlugin\SamplePluginServiceProvider;
 
 it('bootstraps active plugins with PSR-4 autoloading, service providers, and public asset publishing', function () {
     $pluginDir = base_path('extensions/plugins/test/sample-plugin');
@@ -31,6 +32,8 @@ use Illuminate\Support\ServiceProvider;
 
 final class SamplePluginServiceProvider extends ServiceProvider
 {
+    public static int $bootCount = 0;
+
     public function register(): void
     {
         $this->app->instance('sample.plugin.registered', true);
@@ -38,6 +41,7 @@ final class SamplePluginServiceProvider extends ServiceProvider
 
     public function boot(ExtensionRegistry $registry): void
     {
+        self::$bootCount++;
         $registry->registerExtension(
             'blocks',
             'sample-widget',
@@ -70,6 +74,7 @@ PHP);
         expect(class_exists('Test\\SamplePlugin\\SamplePluginServiceProvider'))->toBeTrue();
         expect(app()->bound('sample.plugin.registered'))->toBeTrue();
         expect($registry->get('blocks', 'sample-widget'))->toBe(['title' => 'Sample Widget']);
+        expect(SamplePluginServiceProvider::$bootCount)->toBe(1);
         expect(File::exists($publicDir.'/editor.js'))->toBeTrue();
         expect(File::get($publicDir.'/editor.js'))->toContain('sample-plugin-loaded');
     } finally {

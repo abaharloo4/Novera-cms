@@ -71,8 +71,6 @@ final class PluginBootstrapper
             $loader->register(true);
         }
 
-        $registeredProviders = [];
-
         foreach ($activePlugins as $plugin) {
             $pluginPath = $this->resolvePluginPath($plugin->slug);
             if ($pluginPath === null) {
@@ -94,27 +92,11 @@ final class PluginBootstrapper
 
                     if (class_exists($providerClass)) {
                         self::$bootedPlugins[$bootKey] = true;
-                        $registeredProviders[] = [
-                            'plugin' => $plugin,
-                            'provider' => $app->register($providerClass),
-                        ];
+                        $app->register($providerClass);
                     }
                 }
             } catch (Throwable $e) {
                 $this->recordFailure($app, $plugin, $e);
-            }
-        }
-
-        if (! $app->isBooted()) {
-            foreach ($registeredProviders as $entry) {
-                $provider = $entry['provider'];
-                if (method_exists($provider, 'boot')) {
-                    try {
-                        $app->call([$provider, 'boot']);
-                    } catch (Throwable $e) {
-                        $this->recordFailure($app, $entry['plugin'], $e);
-                    }
-                }
             }
         }
     }
