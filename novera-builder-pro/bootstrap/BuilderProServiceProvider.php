@@ -12,9 +12,11 @@ use App\Plugins\Registries\ExtensionRegistry;
 use Illuminate\Support\ServiceProvider;
 use Novera\BuilderPro\Conditions\DisplayConditionEvaluator;
 use Novera\BuilderPro\Dynamic\BindingResolver;
+use Novera\BuilderPro\Governance\ClientSafeGuard;
 use Novera\BuilderPro\License\ProKeyRing;
 use Novera\BuilderPro\License\ProLicenseEnforcer;
 use Novera\BuilderPro\ProPluginHooks;
+use Novera\BuilderPro\ThemeBuilder\TemplateAssignmentResolver;
 use Novera\LicenseGuard\LicenseGuard;
 use Throwable;
 
@@ -24,6 +26,8 @@ final class BuilderProServiceProvider extends ServiceProvider
     {
         $this->app->singleton(DisplayConditionEvaluator::class);
         $this->app->singleton(BindingResolver::class);
+        $this->app->singleton(ClientSafeGuard::class);
+        $this->app->singleton(TemplateAssignmentResolver::class);
         $this->app->singleton(ProPluginHooks::class);
     }
 
@@ -41,9 +45,41 @@ final class BuilderProServiceProvider extends ServiceProvider
             source: 'novera/builder-pro',
         );
 
+        // Enforce Client-Safe Mode & locked regions server-side during document saves.
+        $hooks->addFilter(
+            'builder.document.saving',
+            function (array $payload, mixed $document = null, mixed $authorId = null): array {
+                if (! is_object($document) || ! property_exists($document, 'active_revision_id')) {
+                    return $payload;
+                }
+                if (($payload['meta']['client_safe'] ?? false) !== true) {
+                    return $payload;
+                }
+                $guard = $this->app->make(ClientSafeGuard::class);
+                $revisionClass = 'App\\PageBuilder\\Models\\BuilderRevision';
+                if (class_exists($revisionClass) && $document->active_revision_id !== null) {
+                    $prev = $revisionClass::query()->find($document->active_revision_id);
+                    if ($prev !== null && is_array($prev->json_payload)) {
+                        $guard->assertClientSafeMutation($prev->json_payload, $payload);
+                    }
+                }
+
+                return $payload;
+            },
+            priority: 10,
+            source: 'novera/builder-pro',
+        );
+
         if (! $this->isProLicensed()) {
             return;
         }
+
+        $extensions->registerExtension(
+            'templates',
+            'novera.builder-pro.theme-builder',
+            $this->app->make(TemplateAssignmentResolver::class),
+            source: 'novera/builder-pro',
+        );
 
         $extensions->registerExtension(
             'editor_bundles',
