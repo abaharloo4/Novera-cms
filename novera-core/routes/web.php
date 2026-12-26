@@ -12,9 +12,18 @@ use App\Ops\Http\SecurityHeadersMiddleware;
 use App\PageBuilder\Http\PageBuilderController;
 use App\Plugins\Registries\ExtensionRegistry;
 use App\Themes\Http\StorefrontController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/health', static function (HealthChecker $health) {
+Route::get('/health', static function (Request $request, HealthChecker $health) {
+    $configuredToken = (string) config('novera.health_token', '');
+    if ($configuredToken !== '') {
+        $provided = (string) ($request->header('X-Health-Token') ?? $request->query('token', ''));
+        if ($provided === '' || ! hash_equals($configuredToken, $provided)) {
+            return response()->json(['message' => 'Forbidden'], 403);
+        }
+    }
+
     $report = $health->run();
 
     return response()->json($report, $report['status'] === 'healthy' ? 200 : 503);
