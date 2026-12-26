@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Http\Controllers\Web\MemberAccountController;
 use App\Core\Http\Controllers\Web\MemberAuthController;
+use App\Forms\Http\FormController;
 use App\Localization\Http\SetLocaleMiddleware;
 use App\Ops\Actions\HealthChecker;
 use App\Ops\Http\Controllers\InstallerController;
@@ -48,6 +49,9 @@ Route::middleware(['web', SetLocaleMiddleware::class, SecurityHeadersMiddleware:
         Route::get('/search', [StorefrontController::class, 'search'])->name('novera.search');
         Route::get('/blog', [StorefrontController::class, 'blog'])->name('novera.blog');
         Route::get('/taxonomy/{slug}', [StorefrontController::class, 'taxonomy'])->name('novera.taxonomy');
+        Route::post('/forms/{slug}', [FormController::class, 'submit'])
+            ->middleware('throttle:10,1')
+            ->name('novera.forms.submit');
 
         Route::prefix('account')->name('novera.account.')->group(function (): void {
             Route::middleware('guest:member')->group(function (): void {
