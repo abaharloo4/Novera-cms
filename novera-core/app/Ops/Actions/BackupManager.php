@@ -33,8 +33,9 @@ final class BackupManager
         // 2. Storage files (excluding backups themselves)
         $storageArchive = $this->archiveStorage($backupDir);
 
-        // 3. Extensions manifest
+        // 3. Extensions manifest & files
         $extensionsManifest = $this->captureExtensionsManifest($backupDir);
+        $extensionsArchive = $this->archiveExtensions($backupDir);
 
         // 4. Backup metadata
         $manifest = [
@@ -43,6 +44,7 @@ final class BackupManager
             'database' => $dbDump,
             'storage' => $storageArchive,
             'extensions' => $extensionsManifest,
+            'extensions_archive' => $extensionsArchive,
         ];
 
         file_put_contents("{$backupDir}/manifest.json", json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
@@ -118,8 +120,7 @@ final class BackupManager
 
         // Exclude backups directory itself to avoid recursion
         $command = sprintf(
-            'tar --exclude="%s/backups" -cf %s -C %s . 2>&1',
-            escapeshellarg(storage_path('app')),
+            'tar --exclude="./backups" --exclude="backups" -cf %s -C %s . 2>&1',
             escapeshellarg($archiveFile),
             escapeshellarg($storagePath)
         );
@@ -147,30 +148,33 @@ final class BackupManager
         $extensions = [];
 
         if (is_dir($extensionsDir)) {
-            foreach (scandir($extensionsDir) as $type) {
-                if ($type === '.' || $type === '..') {
+            $iterator = new \RecursiveIteratorIterator(
+                new \RecursiveDirectoryIterator($extensionsDir, \FilesystemIterator::SKIP_DOTS)
+            );
+
+            foreach ($iterator as $file) {
+                if (! $file instanceof \SplFileInfo || ! $file->isFile()) {
                     continue;
                 }
 
-                $typeDir = "{$extensionsDir}/{$type}";
-                if (! is_dir($typeDir)) {
+                $filename = $file->getFilename();
+                if (! in_array($filename, ['plugin.json', 'theme.json'], true)) {
                     continue;
                 }
 
-                foreach (scandir($typeDir) as $ext) {
-                    if ($ext === '.' || $ext === '..') {
-                        continue;
-                    }
+                $manifestPath = $file->getPathname();
+                $relativeDir = trim(str_replace($extensionsDir, '', dirname($manifestPath)), '/\\');
+                $parts = preg_split('/[\/\\\\]/', $relativeDir, 2) ?: [];
+                $type = $parts[0] ?? ($filename === 'plugin.json' ? 'plugins' : 'themes');
+                $id = str_replace('\\', '/', $parts[1] ?? basename(dirname($manifestPath)));
 
-                    $manifestPath = "{$typeDir}/{$ext}/manifest.json";
-                    if (is_file($manifestPath)) {
-                        $extensions[] = [
-                            'type' => $type,
-                            'id' => $ext,
-                            'manifest' => json_decode(file_get_contents($manifestPath), true) ?? [],
-                        ];
-                    }
-                }
+                $decoded = json_decode((string) file_get_contents($manifestPath), true);
+                $extensions[] = [
+                    'type' => $type,
+                    'id' => $id,
+                    'manifest_file' => $filename,
+                    'manifest' => is_array($decoded) ? $decoded : [],
+                ];
             }
         }
 
@@ -179,6 +183,31 @@ final class BackupManager
         return [
             'file' => 'extensions.json',
             'count' => count($extensions),
+        ];
+    }
+
+    /**
+     * @return array{file: string, size: int}
+     */
+    private function archiveExtensions(string $backupDir): array
+    {
+        $extensionsDir = base_path('extensions');
+        $archiveFile = "{$backupDir}/extensions.zip";
+        $zip = new \ZipArchive;
+
+        if ($zip->open($archiveFile, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
+            throw new RuntimeException('Failed to create extensions ZIP archive.');
+        }
+
+        if (is_dir($extensionsDir)) {
+            $this->zipDirectory($extensionsDir, $zip, '');
+        }
+
+        $zip->close();
+
+        return [
+            'file' => 'extensions.zip',
+            'size' => is_file($archiveFile) ? (int) filesize($archiveFile) : 0,
         ];
     }
 
