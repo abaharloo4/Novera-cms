@@ -129,12 +129,17 @@ final class DocumentService
 
     public function publish(BuilderDocument $document, ?string $actorId = null): BuilderCompiled
     {
-        $revision = BuilderRevision::query()->findOrFail($document->active_revision_id);
-        $compiledData = $this->compiler->compile($revision->json_payload);
+        return DB::transaction(function () use ($document, $actorId): BuilderCompiled {
+            $lockedDoc = BuilderDocument::query()
+                ->where('id', $document->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        return DB::transaction(function () use ($document, $revision, $compiledData, $actorId): BuilderCompiled {
+            $revision = BuilderRevision::query()->findOrFail($lockedDoc->active_revision_id);
+            $compiledData = $this->compiler->compile($revision->json_payload);
+
             $compiled = BuilderCompiled::query()->updateOrCreate(
-                ['document_id' => $document->id, 'locale' => $document->locale],
+                ['document_id' => $lockedDoc->id, 'locale' => $lockedDoc->locale],
                 [
                     'compiled_html' => $compiledData['html'],
                     'compiled_css' => $compiledData['css'],
@@ -144,15 +149,17 @@ final class DocumentService
                 ],
             );
 
-            $document->update([
+            $lockedDoc->update([
                 'published_revision_id' => $revision->id,
                 'status' => 'published',
             ]);
 
+            $document->setRawAttributes($lockedDoc->getAttributes(), true);
+
             $this->audit->record(
                 action: 'builder.document.published',
                 entityType: 'builder_document',
-                entityId: (string) $document->id,
+                entityId: (string) $lockedDoc->id,
                 after: ['revision' => $revision->version, 'hash' => $compiledData['content_hash']],
                 actorType: $actorId !== null ? 'user' : 'system',
                 actorId: $actorId,

@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 use App\Core\Actions\AuditLogger;
+use App\Core\Models\Permission;
+use App\Core\Models\Role;
+use App\Models\User;
 use App\PageBuilder\Actions\DocumentService;
 use App\PageBuilder\Domain\BlockDefinition;
 use App\PageBuilder\Domain\BlockRegistry;
@@ -118,4 +121,68 @@ it('rejects excessive nesting depth and compiles 500 nodes well under 2 seconds'
 
     expect($elapsedMs)->toBeLessThan(2000.0);
     expect($compiled['html'])->toContain('تیتر شماره 500');
+});
+
+it('publishes the newly supplied document on first and second publish requests', function (): void {
+    $role = Role::query()->firstOrCreate(
+        ['slug' => 'builder-tester'],
+        ['name' => 'Builder Tester'],
+    );
+    $permissions = ['builder.edit', 'builder.publish'];
+    foreach ($permissions as $perm) {
+        $p = Permission::query()->firstOrCreate(
+            ['slug' => $perm],
+            ['name' => $perm, 'module' => 'builder'],
+        );
+        $role->permissions()->syncWithoutDetaching([$p->id]);
+    }
+
+    $user = User::factory()->create();
+    $user->roles()->syncWithoutDetaching([$role->id]);
+
+    $service = app(DocumentService::class);
+    $doc = $service->create('تست انتشار', 'page', 'fa', 'publish-test', [
+        'schema_version' => 1,
+        'type' => 'page',
+        'sections' => [[
+            'id' => 's1',
+            'type' => 'section',
+            'children' => [['id' => 'h1', 'type' => 'heading', 'settings' => ['text' => 'نسخه اولیه', 'level' => 1]]],
+        ]],
+    ], $user->id);
+
+    $firstPayload = [
+        'schema_version' => 1,
+        'type' => 'page',
+        'sections' => [[
+            'id' => 's1',
+            'type' => 'section',
+            'children' => [['id' => 'h1', 'type' => 'heading', 'settings' => ['text' => 'انتشار اول جدید', 'level' => 1]]],
+        ]],
+    ];
+
+    $this->actingAs($user)
+        ->postJson(route('novera.builder.publish', $doc), ['document' => $firstPayload])
+        ->assertOk()
+        ->assertJsonPath('status', 'published');
+
+    expect($service->getPublished($doc)?->compiled_html)->toContain('انتشار اول جدید');
+
+    $secondPayload = [
+        'schema_version' => 1,
+        'type' => 'page',
+        'sections' => [[
+            'id' => 's1',
+            'type' => 'section',
+            'children' => [['id' => 'h1', 'type' => 'heading', 'settings' => ['text' => 'انتشار دوم جدید', 'level' => 1]]],
+        ]],
+    ];
+
+    $this->actingAs($user)
+        ->postJson(route('novera.builder.publish', $doc), ['document' => $secondPayload])
+        ->assertOk()
+        ->assertJsonPath('status', 'published');
+
+    expect($service->getPublished($doc)?->compiled_html)->toContain('انتشار دوم جدید');
+    expect($service->getPublished($doc)?->compiled_html)->not->toContain('انتشار اول جدید');
 });
