@@ -82,24 +82,39 @@ export function MediaPickerModal({
     if (!open) return null;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" dir="rtl">
+        <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+            dir="rtl"
+            role="dialog"
+            aria-modal="true"
+            aria-label="کتابخانه رسانه"
+            onKeyDown={(e) => {
+                if (e.key === 'Escape') onClose();
+            }}
+        >
             <div className="w-full max-w-3xl rounded-xl bg-white shadow-2xl border border-stone-200 flex flex-col max-h-[85vh]">
                 <div className="flex items-center justify-between px-5 py-3.5 border-b border-stone-200">
                     <h2 className="font-bold text-stone-800 text-base">کتابخانه رسانه</h2>
-                    <button type="button" onClick={onClose} className="p-1 rounded hover:bg-stone-100">
-                        <X className="w-5 h-5" />
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        aria-label="بستن"
+                        className="cursor-pointer p-1 rounded hover:bg-stone-100"
+                    >
+                        <X className="w-5 h-5" aria-hidden="true" />
                     </button>
                 </div>
 
                 <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-stone-100 bg-stone-50">
                     <div className="flex items-center gap-2 flex-1">
-                        <Search className="w-4 h-4 text-stone-400" />
+                        <Search className="w-4 h-4 text-stone-400" aria-hidden="true" />
                         <input
                             type="search"
                             value={query}
                             onChange={(e) => setQuery(e.target.value)}
                             onKeyDown={(e) => e.key === 'Enter' && void fetchItems(query)}
                             placeholder="جستجو در نام فایل..."
+                            aria-label="جستجو در نام فایل"
                             className="w-full rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm"
                         />
                     </div>

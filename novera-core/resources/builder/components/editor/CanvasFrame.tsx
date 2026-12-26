@@ -182,7 +182,7 @@ document.addEventListener('dblclick',function(e){var fieldEl=e.target.closest('[
                 sandbox="allow-scripts"
                 srcDoc={canvasSrcDoc}
                 style={{ inlineSize: VIEWPORT_WIDTHS[viewport] }}
-                className="h-full rounded-lg border border-stone-300 bg-white shadow-sm transition-all"
+                className="h-full max-w-full rounded-lg border border-stone-300 bg-white shadow-sm transition-all"
             />
         </main>
     );

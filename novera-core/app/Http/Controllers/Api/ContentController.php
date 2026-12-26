@@ -39,8 +39,8 @@ final class ContentController extends Controller
             ->where('status', 'published')
             ->with('translations');
 
-        $perPage = (int) $request->query('per_page', 15);
-        $page = (int) $request->query('page', 1);
+        $perPage = min(max((int) $request->query('per_page', 15), 1), 100);
+        $page = max((int) $request->query('page', 1), 1);
 
         $entries = $query->paginate($perPage, ['*'], 'page', $page);
 

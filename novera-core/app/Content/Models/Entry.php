@@ -61,6 +61,13 @@ final class Entry extends Model
 
     public function translation(string $locale = 'fa'): ?EntryTranslation
     {
+        if ($this->relationLoaded('translations')) {
+            /** @var EntryTranslation|null $found */
+            $found = $this->translations->firstWhere('locale', $locale);
+
+            return $found;
+        }
+
         return $this->translations()->where('locale', $locale)->first();
     }
 }

@@ -36,9 +36,23 @@ class User extends Authenticatable implements FilamentUser
         return $this->belongsToMany(Role::class, 'user_roles');
     }
 
+    /** @var list<string>|null */
+    private ?array $cachedRoleSlugs = null;
+
+    /** @var array<string, bool> */
+    private array $cachedPermissions = [];
+
     public function hasRole(string $slug): bool
     {
-        return $this->roles()->where('slug', $slug)->exists();
+        if ($this->cachedRoleSlugs === null) {
+            if ($this->relationLoaded('roles')) {
+                $this->cachedRoleSlugs = $this->roles->pluck('slug')->values()->all();
+            } else {
+                $this->cachedRoleSlugs = $this->roles()->pluck('slug')->values()->all();
+            }
+        }
+
+        return in_array($slug, $this->cachedRoleSlugs, true);
     }
 
     public function hasPermission(string $permission): bool
@@ -47,9 +61,15 @@ class User extends Authenticatable implements FilamentUser
             return true;
         }
 
-        return $this->roles()
+        if (array_key_exists($permission, $this->cachedPermissions)) {
+            return $this->cachedPermissions[$permission];
+        }
+
+        $allowed = $this->roles()
             ->whereHas('permissions', static fn ($query) => $query->where('name', $permission))
             ->exists();
+
+        return $this->cachedPermissions[$permission] = $allowed;
     }
 
     /**

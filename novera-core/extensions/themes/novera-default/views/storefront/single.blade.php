@@ -11,7 +11,7 @@
         </nav>
 
         <header class="space-y-3 border-b border-stone-200 dark:border-stone-800 pb-6">
-            <h1 class="text-3xl sm:text-4xl font-bold leading-tight">{{ $translation->title }}</h1>
+            <h1 class="text-3xl sm:text-4xl font-bold leading-relaxed">{{ $translation->title }}</h1>
             @if($entry->published_at)
                 <time datetime="{{ $entry->published_at->toIso8601String() }}" class="block text-sm text-stone-500">
                     انتشار: {{ $entry->published_at->format('Y-m-d') }}

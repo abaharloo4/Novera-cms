@@ -258,8 +258,16 @@ export function EditorApp({
             />
 
             {tokensOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-end bg-black/30">
-                    <div className="h-full w-80 space-y-4 border-s border-stone-200 bg-white p-5 shadow-2xl">
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-end bg-black/30"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="توکن‌های طراحی صفحه"
+                    onKeyDown={(e) => {
+                        if (e.key === 'Escape') setTokensOpen(false);
+                    }}
+                >
+                    <div className="h-full w-80 max-w-full space-y-4 border-s border-stone-200 bg-white p-5 shadow-2xl">
                         <div className="flex items-center justify-between border-b border-stone-200 pb-3">
                             <h3 className="text-sm font-bold">توکن‌های طراحی صفحه</h3>
                             <button
