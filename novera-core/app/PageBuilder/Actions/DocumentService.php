@@ -115,12 +115,16 @@ final class DocumentService
                     ->pluck('id')
                     ->all();
 
-                BuilderRevision::query()
+                $pruneQuery = BuilderRevision::query()
                     ->where('document_id', $lockedDoc->id)
                     ->where('is_autosave', true)
-                    ->whereNotIn('id', $keepIds)
-                    ->where('id', '!=', $lockedDoc->published_revision_id)
-                    ->delete();
+                    ->whereNotIn('id', $keepIds);
+
+                if ($lockedDoc->published_revision_id !== null) {
+                    $pruneQuery->where('id', '!=', $lockedDoc->published_revision_id);
+                }
+
+                $pruneQuery->delete();
             }
 
             return $revision;

@@ -296,6 +296,10 @@ final class PluginManager
         try {
             $updated = $this->installFromZip($zipPath, $expectedSha256);
 
+            if ($updated->slug !== $plugin->slug) {
+                throw new RuntimeException("شناسه افزونه در بسته ({$updated->slug}) با افزونه هدف ({$plugin->slug}) مطابقت ندارد.");
+            }
+
             if ($wasActive) {
                 $updated = $this->activate($updated);
             }

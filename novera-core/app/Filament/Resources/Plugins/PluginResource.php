@@ -183,7 +183,12 @@ class PluginResource extends Resource
                         }
                     }),
                 DeleteAction::make()
-                    ->visible(fn (Plugin $record): bool => $record->status !== 'active'),
+                    ->visible(fn (Plugin $record): bool => $record->status !== 'active')
+                    ->using(function (Plugin $record): bool {
+                        app(PluginManager::class)->uninstall($record, purgeData: false);
+
+                        return true;
+                    }),
             ]);
     }
 

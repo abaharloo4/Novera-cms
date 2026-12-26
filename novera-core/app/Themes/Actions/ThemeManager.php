@@ -218,6 +218,9 @@ final class ThemeManager
 
         try {
             $updated = $this->installFromZip($zipPath);
+            if ($updated->slug !== $slug) {
+                throw new RuntimeException("شناسه قالب در بسته ({$updated->slug}) با قالب هدف ({$slug}) مطابقت ندارد.");
+            }
             if ($wasActive) {
                 $updated = $this->activate($updated->slug);
             }
