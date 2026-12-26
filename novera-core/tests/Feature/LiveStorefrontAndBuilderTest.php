@@ -2,17 +2,18 @@
 
 declare(strict_types=1);
 
-use App\Models\User;
+use App\Ops\Actions\CreateSuperAdmin;
 use App\PageBuilder\Actions\DocumentService;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\DemoSeeder;
 
 it('renders the seeded published Persian home page with RTL and security headers', function (): void {
-    $this->seed(DatabaseSeeder::class);
+    $this->seed([DatabaseSeeder::class, DemoSeeder::class]);
 
     $response = $this->get('/');
 
     $response->assertOk();
-    $response->assertSee('سایت حرفه‌ای خود را با نوورا CMS بسازید');
+    $response->assertSee('معماری هوشمند برای ساخت وب‌سایت و فروشگاه با نوورا CMS');
     $response->assertSee('dir="rtl"', false);
     $response->assertHeader('X-Content-Type-Options', 'nosniff');
 });
@@ -20,7 +21,10 @@ it('renders the seeded published Persian home page with RTL and security headers
 it('allows authenticated staff to open the Page Builder, save drafts, and publish live updates', function (): void {
     $this->seed(DatabaseSeeder::class);
 
-    $admin = User::query()->where('email', 'admin@novera.ir')->firstOrFail();
+    $admin = app(CreateSuperAdmin::class)->handle(
+        email: 'admin@novera.ir',
+        password: 'StrongPassword#2026',
+    );
     $doc = app(DocumentService::class)->create('درباره ما', 'page', 'fa', 'about');
 
     $this->actingAs($admin)

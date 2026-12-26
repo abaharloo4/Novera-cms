@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Cloud\Actions\LicenseIssuer;
-use App\Cloud\Models\CloudActivation;
 use App\Cloud\Models\CloudOrder;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;

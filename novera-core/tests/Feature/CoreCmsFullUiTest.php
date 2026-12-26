@@ -17,6 +17,8 @@ use App\PageBuilder\Domain\ContentSanitizer;
 use App\PageBuilder\Domain\SlotHydrator;
 use App\Plugins\Actions\LicenseClient;
 use App\SeoSearch\Contracts\SearchProviderInterface;
+use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\DemoSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
@@ -150,12 +152,10 @@ it('hydrates builder slots via SlotHydrator and resolves fallback pages', functi
     $this->get('/about-us')->assertOk()->assertSee('صفحه درباره ما');
 });
 
-it('seeds complete Persian Storefront pages, menus, and blog posts via DatabaseSeeder', function () {
-    $this->seed();
+it('seeds complete Persian Storefront home page, menus, and blog posts via DemoSeeder', function () {
+    $this->seed([DatabaseSeeder::class, DemoSeeder::class]);
 
-    $this->get('/')->assertOk()->assertSee('سایت حرفه‌ای خود را با نوورا CMS بسازید');
-    $this->get('/about-us')->assertOk()->assertSee('درباره نوورا');
-    $this->get('/contact')->assertOk()->assertSee('ارتباط با ما');
+    $this->get('/')->assertOk()->assertSee('معماری هوشمند برای ساخت وب‌سایت و فروشگاه با نوورا CMS');
     $this->get('/blog')->assertOk()->assertSee('شروع کار با نوورا CMS');
 });
 

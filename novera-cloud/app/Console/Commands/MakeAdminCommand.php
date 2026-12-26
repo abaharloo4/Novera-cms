@@ -53,7 +53,7 @@ final class MakeAdminCommand extends Command
             ]);
         } else {
             $user->forceFill([
-                'name' => $name !== '' ? $name : $user->name,
+                'name' => $name,
                 'password' => $password,
             ]);
         }
