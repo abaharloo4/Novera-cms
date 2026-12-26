@@ -12,6 +12,7 @@ interface BootConfig {
     blocks: BlockMetadata[];
     draftUrl?: string;
     publishUrl?: string;
+    renderUrl?: string;
     previewUrl?: string;
     mediaListUrl?: string;
     mediaUploadUrl?: string;
@@ -66,6 +67,7 @@ if (rootEl) {
                 blocks={config.blocks}
                 sdk={sdk}
                 previewUrl={config.previewUrl}
+                renderUrl={config.renderUrl}
                 mediaListUrl={config.mediaListUrl}
                 mediaUploadUrl={config.mediaUploadUrl}
                 csrfToken={config.csrfToken}
