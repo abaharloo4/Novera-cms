@@ -46,7 +46,9 @@ final class CompilerService
             $htmlParts[] = $this->compileNode($section, $desktopRules, $tabletRules, $mobileRules, $dynamicSlots);
         }
 
-        $cssParts = $desktopRules;
+        $html = implode("\n", $htmlParts);
+        $baseRules = $this->baseBlockRules($html);
+        $cssParts = array_merge($baseRules, $desktopRules);
         if ($tabletRules !== []) {
             $cssParts[] = "@media (max-width: 1024px) {\n".implode("\n", $tabletRules)."\n}";
         }
@@ -170,6 +172,16 @@ final class CompilerService
             }
         }
 
+        if ($type === 'spacer') {
+            $height = is_numeric($settings['height'] ?? null) ? max(0, (int) $settings['height']) : 32;
+            $desktopDecls[] = "block-size: {$height}px;";
+        }
+
+        if ($type === 'icon') {
+            $size = is_numeric($settings['size'] ?? null) ? max(12, min(128, (int) $settings['size'])) : 28;
+            $desktopDecls[] = "font-size: {$size}px;";
+        }
+
         foreach ($style as $prop => $val) {
             if (! isset(self::LOGICAL_CSS_MAP[$prop])) {
                 continue;
@@ -219,6 +231,28 @@ final class CompilerService
         if ($mobileDecls !== []) {
             $mobileRules[] = "  .{$class} { ".implode(' ', $mobileDecls).' }';
         }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function baseBlockRules(string $html): array
+    {
+        $rules = [];
+        if (str_contains($html, 'nb-video-el')) {
+            $rules[] = '.nb-video-el { inline-size: 100%; border-radius: 8px; }';
+        }
+        if (str_contains($html, 'nb-icon ')) {
+            $rules[] = '.nb-icon { display: inline-flex; align-items: center; justify-content: center; }';
+        }
+        if (str_contains($html, 'nb-icon-list')) {
+            $rules[] = '.nb-icon-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }';
+        }
+        if (str_contains($html, 'nb-embed') || str_contains($html, 'nb-aparat')) {
+            $rules[] = '.nb-embed iframe, .nb-aparat iframe { inline-size: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 8px; }';
+        }
+
+        return $rules;
     }
 
     private function formatCssScalar(string $prop, mixed $value): string

@@ -49,6 +49,10 @@ Route::middleware(['web', 'auth', SecurityHeadersMiddleware::class.':builder'])
         Route::get('/{document}/preview', [PageBuilderController::class, 'preview'])->name('preview');
         Route::post('/{document}/draft', [PageBuilderController::class, 'saveDraft'])->name('draft');
         Route::post('/{document}/publish', [PageBuilderController::class, 'publish'])->name('publish');
+        Route::post('/{document}/unpublish', [PageBuilderController::class, 'unpublish'])->name('unpublish');
+        Route::post('/{document}/render', [PageBuilderController::class, 'render'])->name('render');
+        Route::get('/{document}/revisions', [PageBuilderController::class, 'revisions'])->name('revisions.index');
+        Route::post('/{document}/revisions/{revision}/restore', [PageBuilderController::class, 'restoreRevision'])->name('revisions.restore');
     });
 
 Route::middleware(['web', SetLocaleMiddleware::class, SecurityHeadersMiddleware::class.':frontend'])

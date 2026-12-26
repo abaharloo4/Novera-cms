@@ -31,9 +31,9 @@ final class SecurityHeadersMiddleware
 
         $frameAncestors = $surface === 'builder' ? "'self'" : "'none'";
         if ($surface === 'builder') {
-            $csp = "default-src 'self'; img-src 'self' data: https:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors {$frameAncestors}; base-uri 'self'; form-action 'self'; object-src 'none';";
+            $csp = "default-src 'self'; img-src 'self' data: https:; font-src 'self' data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors {$frameAncestors}; base-uri 'self'; form-action 'self'; object-src 'none';";
         } else {
-            $csp = "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'nonce-{$nonce}'; frame-ancestors {$frameAncestors}; base-uri 'self'; form-action 'self'; object-src 'none';";
+            $csp = "default-src 'self'; img-src 'self' data: https:; font-src 'self' data:; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://www.aparat.com https://codepen.io; style-src 'self' 'nonce-{$nonce}'; frame-ancestors {$frameAncestors}; base-uri 'self'; form-action 'self'; object-src 'none';";
         }
 
         $response->headers->set('Content-Security-Policy', $csp);

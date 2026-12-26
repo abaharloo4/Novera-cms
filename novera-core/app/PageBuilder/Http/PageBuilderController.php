@@ -62,6 +62,9 @@ final class PageBuilderController extends Controller
                 'blocks' => $this->blocks->toEditorMetadata(),
                 'draftUrl' => route('novera.builder.draft', $document),
                 'publishUrl' => route('novera.builder.publish', $document),
+                'unpublishUrl' => route('novera.builder.unpublish', $document),
+                'renderUrl' => route('novera.builder.render', $document),
+                'revisionsUrl' => route('novera.builder.revisions.index', $document),
                 'previewUrl' => route('novera.builder.preview', $document),
                 'mediaListUrl' => route('novera.builder.media.index'),
                 'mediaUploadUrl' => route('novera.builder.media.store'),
@@ -179,6 +182,80 @@ final class PageBuilderController extends Controller
         return response()->json([
             'status' => 'published',
             'content_hash' => $compiled->content_hash,
+        ]);
+    }
+
+    public function render(Request $request, BuilderDocument $document, CompilerService $compiler): JsonResponse
+    {
+        $this->authorizeBuilder($request, 'builder.edit');
+
+        /** @var array<string, mixed> $validated */
+        $validated = $request->validate([
+            'document' => ['required', 'array'],
+        ]);
+
+        try {
+            $compiled = $compiler->compile($validated['document']);
+        } catch (InvalidArgumentException $e) {
+            return response()->json([
+                'message' => 'خطا در کامپایل پیش‌نمایش: '.$e->getMessage(),
+            ], 422);
+        }
+
+        return response()->json([
+            'html' => $compiled['html'],
+            'css' => $compiled['css'],
+            'content_hash' => $compiled['content_hash'],
+        ]);
+    }
+
+    public function revisions(Request $request, BuilderDocument $document): JsonResponse
+    {
+        $this->authorizeBuilder($request, 'builder.edit');
+
+        $items = BuilderRevision::query()
+            ->where('document_id', $document->id)
+            ->orderByDesc('version')
+            ->limit(50)
+            ->get(['id', 'version', 'label', 'is_autosave', 'author_id', 'created_at']);
+
+        return response()->json([
+            'items' => $items,
+            'active_revision_id' => $document->active_revision_id,
+            'published_revision_id' => $document->published_revision_id,
+        ]);
+    }
+
+    public function restoreRevision(Request $request, BuilderDocument $document, BuilderRevision $revision): JsonResponse
+    {
+        $this->authorizeBuilder($request, 'builder.edit');
+        abort_unless($revision->document_id === $document->id, 404);
+
+        $userId = $request->user()->getAuthIdentifier();
+        $newRevision = $this->documents->saveDraft(
+            document: $document,
+            payload: $revision->json_payload,
+            isAutosave: false,
+            authorId: is_numeric($userId) ? (int) $userId : null,
+            label: "بازگردانی از نسخه {$revision->version}",
+        );
+
+        return response()->json([
+            'status' => 'restored',
+            'revision_id' => $newRevision->id,
+            'version' => $newRevision->version,
+            'document' => $newRevision->json_payload,
+        ]);
+    }
+
+    public function unpublish(Request $request, BuilderDocument $document): JsonResponse
+    {
+        $this->authorizeBuilder($request, 'builder.publish');
+
+        $document->update(['status' => 'draft']);
+
+        return response()->json([
+            'status' => 'draft',
         ]);
     }
 

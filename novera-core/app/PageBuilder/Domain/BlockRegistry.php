@@ -183,9 +183,7 @@ final class BlockRegistry
             isDynamic: false,
             settingsSchema: ['height' => ['type' => 'number', 'default' => 32]],
             renderer: static function (array $settings, string $childrenHtml, string $class): string {
-                $height = is_numeric($settings['height'] ?? null) ? max(0, (int) $settings['height']) : 32;
-
-                return "<div class=\"nb-spacer {$class}\" style=\"block-size:{$height}px\" aria-hidden=\"true\"></div>";
+                return "<div class=\"nb-spacer {$class}\" aria-hidden=\"true\"></div>";
             },
         ));
 
@@ -220,7 +218,7 @@ final class BlockRegistry
                 $poster = e(ContentSanitizer::sanitizeUrl(is_scalar($settings['poster'] ?? null) ? (string) $settings['poster'] : ''));
                 $posterAttr = $poster !== '' ? " poster=\"{$poster}\"" : '';
 
-                return "<div class=\"nb-video {$class}\"><video controls preload=\"metadata\"{$posterAttr} style=\"width:100%;border-radius:8px;\"><source src=\"{$url}\"></video></div>";
+                return "<div class=\"nb-video {$class}\"><video class=\"nb-video-el\" controls preload=\"metadata\"{$posterAttr}><source src=\"{$url}\"></video></div>";
             },
         ));
 
@@ -237,9 +235,8 @@ final class BlockRegistry
             ],
             renderer: static function (array $settings, string $childrenHtml, string $class): string {
                 $symbol = e(is_scalar($settings['symbol'] ?? null) ? (string) $settings['symbol'] : '★');
-                $size = is_numeric($settings['size'] ?? null) ? max(12, min(128, (int) $settings['size'])) : 28;
 
-                return "<span class=\"nb-icon {$class}\" style=\"font-size:{$size}px;display:inline-flex;align-items:center;justify-content:center;\" aria-hidden=\"true\">{$symbol}</span>";
+                return "<span class=\"nb-icon {$class}\" aria-hidden=\"true\">{$symbol}</span>";
             },
         ));
 
@@ -260,7 +257,76 @@ final class BlockRegistry
                 $lines = array_values(array_filter(array_map('trim', explode("\n", $raw)), static fn (string $l): bool => $l !== ''));
                 $lis = array_map(static fn (string $line): string => '<li><span aria-hidden="true">'.$icon.'</span> '.e($line).'</li>', $lines);
 
-                return "<ul class=\"nb-icon-list {$class}\" style=\"list-style:none;padding:0;margin:0;display:grid;gap:8px;\">".implode('', $lis).'</ul>';
+                return "<ul class=\"nb-icon-list {$class}\">".implode('', $lis).'</ul>';
+            },
+        ));
+
+        $this->register(new BlockDefinition(
+            type: 'embed',
+            label: 'جاسازی امن (Embed)',
+            category: 'media',
+            icon: 'globe',
+            schemaVersion: 1,
+            isDynamic: false,
+            settingsSchema: [
+                'url' => ['type' => 'url', 'default' => ''],
+                'title' => ['type' => 'text', 'default' => 'Embedded content'],
+            ],
+            renderer: static function (array $settings, string $childrenHtml, string $class): string {
+                $rawUrl = trim(is_scalar($settings['url'] ?? null) ? (string) $settings['url'] : '');
+                $allowedHosts = ['www.youtube.com', 'youtube.com', 'www.youtube-nocookie.com', 'player.vimeo.com', 'www.aparat.com', 'codepen.io'];
+                $parsed = parse_url($rawUrl);
+                $host = is_array($parsed) && is_string($parsed['host'] ?? null) ? strtolower($parsed['host']) : '';
+                $scheme = is_array($parsed) && is_string($parsed['scheme'] ?? null) ? strtolower($parsed['scheme']) : '';
+
+                if ($scheme !== 'https' || ! in_array($host, $allowedHosts, true)) {
+                    return "<div class=\"nb-embed nb-embed-blocked {$class}\" data-embed-blocked=\"true\"></div>";
+                }
+
+                $url = e(ContentSanitizer::sanitizeUrl($rawUrl));
+                $title = e(is_scalar($settings['title'] ?? null) ? (string) $settings['title'] : 'Embedded content');
+
+                return "<div class=\"nb-embed {$class}\"><iframe src=\"{$url}\" title=\"{$title}\" loading=\"lazy\" sandbox=\"allow-scripts allow-same-origin allow-presentation\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe></div>";
+            },
+        ));
+
+        $this->register(new BlockDefinition(
+            type: 'aparat',
+            label: 'ویدئوی آپارات',
+            category: 'media',
+            icon: 'play-circle',
+            schemaVersion: 1,
+            isDynamic: false,
+            settingsSchema: [
+                'video_hash' => ['type' => 'text', 'default' => ''],
+                'title' => ['type' => 'text', 'default' => 'ویدئوی آپارات'],
+            ],
+            renderer: static function (array $settings, string $childrenHtml, string $class): string {
+                $hash = preg_replace('/[^a-zA-Z0-9_-]/', '', is_scalar($settings['video_hash'] ?? null) ? (string) $settings['video_hash'] : '') ?? '';
+                if ($hash === '') {
+                    return "<div class=\"nb-aparat {$class}\" data-aparat-empty=\"true\"></div>";
+                }
+                $title = e(is_scalar($settings['title'] ?? null) ? (string) $settings['title'] : 'ویدئوی آپارات');
+                $src = "https://www.aparat.com/video/video/embed/videohash/{$hash}/vt/frame";
+
+                return "<div class=\"nb-aparat {$class}\"><iframe src=\"{$src}\" title=\"{$title}\" loading=\"lazy\" sandbox=\"allow-scripts allow-same-origin allow-presentation\" allowfullscreen></iframe></div>";
+            },
+        ));
+
+        $this->register(new BlockDefinition(
+            type: 'form',
+            label: 'فرم',
+            category: 'basic',
+            icon: 'inbox',
+            schemaVersion: 1,
+            isDynamic: true,
+            settingsSchema: [
+                'slug' => ['type' => 'text', 'default' => 'contact'],
+            ],
+            renderer: static function (array $settings, string $childrenHtml, string $class): string {
+                $slug = preg_replace('/[^a-z0-9\-_]/', '', strtolower(is_scalar($settings['slug'] ?? null) ? (string) $settings['slug'] : 'contact')) ?? 'contact';
+
+                return "<div class=\"nb-form {$class}\" data-form-slug=\"{$slug}\"></div>";
             },
         ));
     }
