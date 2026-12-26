@@ -15,6 +15,7 @@ use App\PageBuilder\Domain\SlotHydrator;
 use App\PageBuilder\Models\BuilderDocument;
 use App\SeoSearch\Actions\RedirectManager;
 use App\SeoSearch\Contracts\SearchProviderInterface;
+use App\Themes\Actions\ThemeManager;
 use App\Themes\ViewModels\PageViewModel;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -30,6 +31,7 @@ final class StorefrontController extends Controller
         private readonly RedirectManager $redirects,
         private readonly SlotHydrator $hydrator,
         private readonly SearchProviderInterface $search,
+        private readonly ?ThemeManager $themes = null,
     ) {}
 
     public function show(Request $request, ?string $slug = null): View|RedirectResponse
@@ -78,7 +80,7 @@ final class StorefrontController extends Controller
             compiledCss: $compiled !== null ? $compiled->compiled_css : '',
         );
 
-        return view('novera-default::layouts.app', [
+        return view($this->resolveView('layouts.app'), [
             'page' => $page,
         ]);
     }
@@ -89,7 +91,7 @@ final class StorefrontController extends Controller
         if ($postType === null) {
             $locale = $this->locales->current();
 
-            return view('novera-default::storefront.archive', [
+            return view($this->resolveView('storefront.archive'), [
                 'page' => new PageViewModel(title: 'وبلاگ', slug: 'blog', locale: $locale->code, direction: $locale->direction, compiledHtml: ''),
                 'heading' => 'وبلاگ',
                 'subheading' => 'آخرین مقالات و نوشته‌ها',
@@ -149,7 +151,7 @@ final class StorefrontController extends Controller
             abort(404);
         }
 
-        return view('novera-default::storefront.single', [
+        return view($this->resolveView('storefront.single'), [
             'page' => new PageViewModel(
                 title: $translation->title,
                 slug: $translation->slug,
@@ -196,7 +198,7 @@ final class StorefrontController extends Controller
             ];
         });
 
-        return view('novera-default::storefront.archive', [
+        return view($this->resolveView('storefront.archive'), [
             'page' => new PageViewModel(
                 title: $taxonomy->label,
                 slug: "taxonomy/{$taxonomy->slug}",
@@ -217,7 +219,7 @@ final class StorefrontController extends Controller
         $query = trim((string) $request->query('q', ''));
         $results = $query !== '' ? $this->search->search($query, $locale->code, limit: 25) : [];
 
-        return view('novera-default::storefront.search', [
+        return view($this->resolveView('storefront.search'), [
             'page' => new PageViewModel(
                 title: $query !== '' ? "جستجو: {$query}" : 'جستجو',
                 slug: 'search',
@@ -279,7 +281,7 @@ final class StorefrontController extends Controller
             ];
         });
 
-        return view('novera-default::storefront.archive', [
+        return view($this->resolveView('storefront.archive'), [
             'page' => new PageViewModel(
                 title: $postType->plural_label,
                 slug: $postType->slug,
@@ -292,5 +294,14 @@ final class StorefrontController extends Controller
             'items' => $items,
             'paginator' => $paginator,
         ]);
+    }
+
+    private function resolveView(string $name): string
+    {
+        if ($this->themes !== null) {
+            return $this->themes->resolveView($name);
+        }
+
+        return 'novera-default::'.$name;
     }
 }

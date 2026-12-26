@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Themes\Actions;
 
 use App\Core\Actions\AuditLogger;
+use App\Themes\Domain\TemplateResolver;
 use App\Themes\Models\Theme;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\View;
 use RuntimeException;
 use Throwable;
 use ZipArchive;
@@ -46,17 +48,67 @@ final class ThemeManager
     {
         $paths = [];
         $active = $this->activeSlug();
-        $activeViews = $this->themePath($active).DIRECTORY_SEPARATOR.'views';
-        if (is_dir($activeViews)) {
-            $paths[] = $activeViews;
+        $visited = [];
+        $current = $active;
+
+        while ($current !== '' && ! isset($visited[$current])) {
+            $visited[$current] = true;
+            $viewsDir = $this->themePath($current).DIRECTORY_SEPARATOR.'views';
+            if (is_dir($viewsDir)) {
+                $paths[] = $viewsDir;
+            }
+
+            $parent = $this->parentSlugOf($current);
+            $current = is_string($parent) ? $parent : '';
         }
 
         $defaultViews = $this->themePath(self::DEFAULT_THEME).DIRECTORY_SEPARATOR.'views';
-        if ($active !== self::DEFAULT_THEME && is_dir($defaultViews)) {
+        if (! isset($visited[self::DEFAULT_THEME]) && is_dir($defaultViews)) {
             $paths[] = $defaultViews;
         }
 
         return $paths;
+    }
+
+    public function resolveView(
+        string $viewName,
+        ?string $pageOverride = null,
+        ?string $siteTemplate = null,
+        ?string $coreFallback = null,
+    ): string {
+        $fallback = $coreFallback ?? self::DEFAULT_THEME.'::'.$viewName;
+        $activeView = View::exists('theme::'.$viewName) ? 'theme::'.$viewName : null;
+
+        return TemplateResolver::resolve([
+            'page_override' => $pageOverride !== null && View::exists($pageOverride) ? $pageOverride : null,
+            'site_template' => $siteTemplate !== null && View::exists($siteTemplate) ? $siteTemplate : null,
+            'theme_view' => $activeView,
+            'core_fallback' => $fallback,
+        ]);
+    }
+
+    private function parentSlugOf(string $slug): ?string
+    {
+        try {
+            if (Schema::hasTable('themes')) {
+                $parent = Theme::query()->where('slug', $slug)->value('parent_slug');
+                if (is_string($parent) && $parent !== '') {
+                    return $parent;
+                }
+            }
+        } catch (Throwable) {
+            // Fall through to theme.json
+        }
+
+        $manifestPath = $this->themePath($slug).DIRECTORY_SEPARATOR.'theme.json';
+        if (is_file($manifestPath)) {
+            $decoded = json_decode((string) file_get_contents($manifestPath), true);
+            if (is_array($decoded) && is_string($decoded['parent'] ?? null) && $decoded['parent'] !== '') {
+                return $decoded['parent'];
+            }
+        }
+
+        return null;
     }
 
     public function themePath(string $slug): string
@@ -119,6 +171,74 @@ final class ThemeManager
         $this->audit->record('theme.activated', 'theme', $activated->slug);
 
         return $activated;
+    }
+
+    public function uninstall(string $slug): void
+    {
+        if ($slug === self::DEFAULT_THEME) {
+            throw new RuntimeException('قالب پیش‌فرض هسته قابل حذف نیست.');
+        }
+
+        $theme = Theme::query()->where('slug', $slug)->first();
+        if ($theme !== null && $theme->is_active) {
+            throw new RuntimeException("قالب فعال [{$slug}] قابل حذف نیست. ابتدا قالب دیگری را فعال کنید.");
+        }
+
+        $hasActiveChild = Theme::query()
+            ->where('is_active', true)
+            ->where('parent_slug', $slug)
+            ->exists();
+        if ($hasActiveChild) {
+            throw new RuntimeException("قالب [{$slug}] والد قالب فعال فعلی است و قابل حذف نیست.");
+        }
+
+        $dir = $this->themePath($slug);
+        if (is_dir($dir)) {
+            File::deleteDirectory($dir);
+        }
+
+        if ($theme !== null) {
+            $theme->delete();
+        }
+
+        $this->audit->record('theme.uninstalled', 'theme', $slug);
+    }
+
+    public function updateFromZip(string $slug, string $zipPath): Theme
+    {
+        $existing = Theme::query()->where('slug', $slug)->first();
+        $wasActive = $existing !== null && $existing->is_active;
+        $targetDir = $this->themePath($slug);
+        $backupDir = null;
+
+        if (is_dir($targetDir)) {
+            $backupDir = storage_path('app/tmp-theme-backup-'.bin2hex(random_bytes(8)));
+            File::copyDirectory($targetDir, $backupDir);
+        }
+
+        try {
+            $updated = $this->installFromZip($zipPath);
+            if ($wasActive) {
+                $updated = $this->activate($updated->slug);
+            }
+            $this->audit->record('theme.updated', 'theme', $updated->slug, after: [
+                'version' => $updated->version,
+            ]);
+
+            return $updated;
+        } catch (Throwable $e) {
+            if ($backupDir !== null && is_dir($backupDir)) {
+                File::deleteDirectory($targetDir);
+                File::ensureDirectoryExists(dirname($targetDir));
+                File::moveDirectory($backupDir, $targetDir);
+            }
+
+            throw $e;
+        } finally {
+            if ($backupDir !== null && is_dir($backupDir)) {
+                File::deleteDirectory($backupDir);
+            }
+        }
     }
 
     public function installFromZip(string $zipPath): Theme
