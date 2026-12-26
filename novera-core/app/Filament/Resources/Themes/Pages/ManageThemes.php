@@ -62,7 +62,7 @@ class ManageThemes extends ManageRecords
                         return;
                     }
 
-                    app(SudoManager::class)->confirm((string) $user->id);
+                    app(SudoManager::class)->grant((string) $user->id);
 
                     $relativePath = (string) ($data['zip_file'] ?? '');
                     $fullPath = Storage::disk('local')->path($relativePath);
