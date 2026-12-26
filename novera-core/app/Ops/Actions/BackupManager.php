@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Ops\Actions;
 
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
@@ -61,53 +62,111 @@ final class BackupManager
     }
 
     /**
-     * @return array{file: string, size: int}
+     * @return array{file: string, size: int, driver: string}
      */
     private function dumpDatabase(string $backupDir): array
     {
         $config = config('database.connections.'.config('database.default'));
         $dumpFile = "{$backupDir}/database.sql";
+        $driver = (string) ($config['driver'] ?? 'mysql');
 
-        $driver = $config['driver'] ?? 'mysql';
+        if ($driver === 'sqlite') {
+            $dbPath = (string) ($config['database'] ?? database_path('database.sqlite'));
+            if ($dbPath === ':memory:' || ! is_file($dbPath)) {
+                $this->dumpDatabasePhp($dumpFile);
+            } else {
+                copy($dbPath, $dumpFile);
+            }
 
-        if ($driver === 'mysql' || $driver === 'mysqli') {
-            $command = sprintf(
-                'mysqldump --host=%s --port=%s --user=%s --password=%s %s > %s 2>&1',
-                escapeshellarg($config['host'] ?? '127.0.0.1'),
-                escapeshellarg((string) ($config['port'] ?? 3306)),
-                escapeshellarg($config['username'] ?? 'root'),
-                escapeshellarg($config['password'] ?? ''),
-                escapeshellarg($config['database']),
-                escapeshellarg($dumpFile)
-            );
-        } elseif ($driver === 'pgsql') {
-            $command = sprintf(
-                'PGPASSWORD=%s pg_dump --host=%s --port=%s --username=%s --dbname=%s > %s 2>&1',
-                escapeshellarg($config['password'] ?? ''),
-                escapeshellarg($config['host'] ?? '127.0.0.1'),
-                escapeshellarg((string) ($config['port'] ?? 5432)),
-                escapeshellarg($config['username'] ?? 'postgres'),
-                escapeshellarg($config['database']),
-                escapeshellarg($dumpFile)
-            );
-        } elseif ($driver === 'sqlite') {
-            $dbPath = $config['database'] ?? database_path('database.sqlite');
-            $command = sprintf('cp %s %s 2>&1', escapeshellarg($dbPath), escapeshellarg($dumpFile));
-        } else {
-            throw new RuntimeException('Unsupported database driver: '.$driver);
+            return [
+                'file' => 'database.sql',
+                'size' => is_file($dumpFile) ? (int) filesize($dumpFile) : 0,
+                'driver' => $driver,
+            ];
         }
 
-        exec($command, $output, $returnCode);
+        if ($this->canUseExec()) {
+            $command = null;
+            if ($driver === 'mysql' || $driver === 'mysqli') {
+                $command = sprintf(
+                    'mysqldump --host=%s --port=%s --user=%s --password=%s %s > %s 2>&1',
+                    escapeshellarg((string) ($config['host'] ?? '127.0.0.1')),
+                    escapeshellarg((string) ($config['port'] ?? 3306)),
+                    escapeshellarg((string) ($config['username'] ?? 'root')),
+                    escapeshellarg((string) ($config['password'] ?? '')),
+                    escapeshellarg((string) $config['database']),
+                    escapeshellarg($dumpFile)
+                );
+            } elseif ($driver === 'pgsql') {
+                $command = sprintf(
+                    'PGPASSWORD=%s pg_dump --host=%s --port=%s --username=%s --dbname=%s > %s 2>&1',
+                    escapeshellarg((string) ($config['password'] ?? '')),
+                    escapeshellarg((string) ($config['host'] ?? '127.0.0.1')),
+                    escapeshellarg((string) ($config['port'] ?? 5432)),
+                    escapeshellarg((string) ($config['username'] ?? 'postgres')),
+                    escapeshellarg((string) $config['database']),
+                    escapeshellarg($dumpFile)
+                );
+            }
 
-        if ($returnCode !== 0) {
-            throw new RuntimeException('Database dump failed: '.implode("\n", $output));
+            if ($command !== null) {
+                $output = [];
+                $returnCode = 1;
+                exec($command, $output, $returnCode);
+                if ($returnCode === 0 && is_file($dumpFile) && filesize($dumpFile) > 0) {
+                    return [
+                        'file' => 'database.sql',
+                        'size' => (int) filesize($dumpFile),
+                        'driver' => $driver,
+                    ];
+                }
+            }
         }
+
+        $this->dumpDatabasePhp($dumpFile);
 
         return [
             'file' => 'database.sql',
-            'size' => filesize($dumpFile),
+            'size' => is_file($dumpFile) ? (int) filesize($dumpFile) : 0,
             'driver' => $driver,
         ];
+    }
+
+    private function dumpDatabasePhp(string $dumpFile): void
+    {
+        $pdo = DB::connection()->getPdo();
+        $driver = (string) $pdo->getAttribute(\PDO::ATTR_DRIVER_NAME);
+        $sql = "-- Novera CMS PHP logical dump ({$driver})\n";
+
+        $tableQuery = match ($driver) {
+            'sqlite' => "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
+            'pgsql' => "SELECT tablename FROM pg_tables WHERE schemaname = 'public'",
+            default => 'SHOW TABLES',
+        };
+        $tableStmt = $pdo->query($tableQuery);
+        $tables = $tableStmt !== false ? $tableStmt->fetchAll(\PDO::FETCH_COLUMN) : [];
+
+        foreach ($tables as $table) {
+            if (! is_string($table) || $table === '') {
+                continue;
+            }
+            $quotedTable = $driver === 'mysql' ? "`{$table}`" : "\"{$table}\"";
+            $rowStmt = $pdo->query("SELECT * FROM {$quotedTable}");
+            $rows = $rowStmt !== false ? $rowStmt->fetchAll(\PDO::FETCH_ASSOC) : [];
+            foreach ($rows as $row) {
+                $cols = implode(', ', array_map(
+                    static fn (string $c): string => $driver === 'mysql' ? "`{$c}`" : "\"{$c}\"",
+                    array_keys($row),
+                ));
+                $vals = implode(', ', array_map(
+                    static fn (mixed $v): string => $v === null ? 'NULL' : $pdo->quote((string) $v),
+                    array_values($row),
+                ));
+                $sql .= "INSERT INTO {$quotedTable} ({$cols}) VALUES ({$vals});\n";
+            }
+        }
+
+        file_put_contents($dumpFile, $sql);
     }
 
     /**
@@ -116,25 +175,49 @@ final class BackupManager
     private function archiveStorage(string $backupDir): array
     {
         $storagePath = storage_path('app');
-        $archiveFile = "{$backupDir}/storage.tar";
+        $archiveFile = "{$backupDir}/storage.zip";
+        $zip = new \ZipArchive;
 
-        // Exclude backups directory itself to avoid recursion
-        $command = sprintf(
-            'tar --exclude="./backups" --exclude="backups" -cf %s -C %s . 2>&1',
-            escapeshellarg($archiveFile),
-            escapeshellarg($storagePath)
-        );
-
-        exec($command, $output, $returnCode);
-
-        if ($returnCode !== 0) {
-            throw new RuntimeException('Storage archive failed: '.implode("\n", $output));
+        if ($zip->open($archiveFile, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
+            throw new RuntimeException('Failed to create storage ZIP archive.');
         }
 
+        if (is_dir($storagePath)) {
+            $iterator = new \RecursiveIteratorIterator(
+                new \RecursiveDirectoryIterator($storagePath, \FilesystemIterator::SKIP_DOTS)
+            );
+            $backupsRoot = rtrim(str_replace('\\', '/', storage_path('app/backups')), '/');
+            $storageRoot = rtrim(str_replace('\\', '/', $storagePath), '/');
+
+            foreach ($iterator as $file) {
+                if (! $file instanceof \SplFileInfo || ! $file->isFile()) {
+                    continue;
+                }
+                $fullPath = str_replace('\\', '/', $file->getPathname());
+                if ($fullPath === $backupsRoot || str_starts_with($fullPath, $backupsRoot.'/')) {
+                    continue;
+                }
+                $relative = ltrim(substr($fullPath, strlen($storageRoot)), '/');
+                $zip->addFile($file->getPathname(), $relative);
+            }
+        }
+
+        $zip->close();
+
         return [
-            'file' => 'storage.tar',
-            'size' => filesize($archiveFile),
+            'file' => 'storage.zip',
+            'size' => is_file($archiveFile) ? (int) filesize($archiveFile) : 0,
         ];
+    }
+
+    private function canUseExec(): bool
+    {
+        if (! function_exists('exec')) {
+            return false;
+        }
+        $disabled = array_map('trim', explode(',', (string) ini_get('disable_functions')));
+
+        return ! in_array('exec', $disabled, true);
     }
 
     /**
