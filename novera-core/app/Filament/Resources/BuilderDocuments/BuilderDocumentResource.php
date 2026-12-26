@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\BuilderDocuments;
 
+use App\Filament\Concerns\ChecksRbacPermission;
 use App\Filament\Resources\BuilderDocuments\Pages\ManageBuilderDocuments;
 use App\PageBuilder\Models\BuilderDocument;
 use BackedEnum;
@@ -22,6 +23,13 @@ use Filament\Tables\Table;
 
 class BuilderDocumentResource extends Resource
 {
+    use ChecksRbacPermission;
+
+    protected static function requiredPermissionPrefix(): string
+    {
+        return 'builder';
+    }
+
     protected static ?string $model = BuilderDocument::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;

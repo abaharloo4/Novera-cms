@@ -25,7 +25,7 @@ final class BackupManager
         $backupDir = storage_path("app/backups/{$timestamp}");
 
         if (! is_dir($backupDir)) {
-            mkdir($backupDir, 0777, true);
+            mkdir($backupDir, 0700, true);
         }
 
         // 1. Database dump
@@ -136,37 +136,46 @@ final class BackupManager
     {
         $pdo = DB::connection()->getPdo();
         $driver = (string) $pdo->getAttribute(\PDO::ATTR_DRIVER_NAME);
-        $sql = "-- Novera CMS PHP logical dump ({$driver})\n";
-
-        $tableQuery = match ($driver) {
-            'sqlite' => "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
-            'pgsql' => "SELECT tablename FROM pg_tables WHERE schemaname = 'public'",
-            default => 'SHOW TABLES',
-        };
-        $tableStmt = $pdo->query($tableQuery);
-        $tables = $tableStmt !== false ? $tableStmt->fetchAll(\PDO::FETCH_COLUMN) : [];
-
-        foreach ($tables as $table) {
-            if (! is_string($table) || $table === '') {
-                continue;
-            }
-            $quotedTable = $driver === 'mysql' ? "`{$table}`" : "\"{$table}\"";
-            $rowStmt = $pdo->query("SELECT * FROM {$quotedTable}");
-            $rows = $rowStmt !== false ? $rowStmt->fetchAll(\PDO::FETCH_ASSOC) : [];
-            foreach ($rows as $row) {
-                $cols = implode(', ', array_map(
-                    static fn (string $c): string => $driver === 'mysql' ? "`{$c}`" : "\"{$c}\"",
-                    array_keys($row),
-                ));
-                $vals = implode(', ', array_map(
-                    static fn (mixed $v): string => $v === null ? 'NULL' : $pdo->quote((string) $v),
-                    array_values($row),
-                ));
-                $sql .= "INSERT INTO {$quotedTable} ({$cols}) VALUES ({$vals});\n";
-            }
+        $handle = fopen($dumpFile, 'wb');
+        if ($handle === false) {
+            throw new RuntimeException('Unable to open database dump file for writing.');
         }
 
-        file_put_contents($dumpFile, $sql);
+        try {
+            fwrite($handle, "-- Novera CMS PHP logical dump ({$driver})\n");
+
+            $tableQuery = match ($driver) {
+                'sqlite' => "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
+                'pgsql' => "SELECT tablename FROM pg_tables WHERE schemaname = 'public'",
+                default => 'SHOW TABLES',
+            };
+            $tableStmt = $pdo->query($tableQuery);
+            $tables = $tableStmt !== false ? $tableStmt->fetchAll(\PDO::FETCH_COLUMN) : [];
+
+            foreach ($tables as $table) {
+                if (! is_string($table) || $table === '') {
+                    continue;
+                }
+                $quotedTable = $driver === 'mysql' ? "`{$table}`" : "\"{$table}\"";
+                $rowStmt = $pdo->query("SELECT * FROM {$quotedTable}");
+                if ($rowStmt === false) {
+                    continue;
+                }
+                while (($row = $rowStmt->fetch(\PDO::FETCH_ASSOC)) !== false) {
+                    $cols = implode(', ', array_map(
+                        static fn (string $c): string => $driver === 'mysql' ? "`{$c}`" : "\"{$c}\"",
+                        array_keys($row),
+                    ));
+                    $vals = implode(', ', array_map(
+                        static fn (mixed $v): string => $v === null ? 'NULL' : $pdo->quote(is_scalar($v) ? (string) $v : ''),
+                        array_values($row),
+                    ));
+                    fwrite($handle, "INSERT INTO {$quotedTable} ({$cols}) VALUES ({$vals});\n");
+                }
+            }
+        } finally {
+            fclose($handle);
+        }
     }
 
     /**

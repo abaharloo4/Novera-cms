@@ -48,4 +48,9 @@ trait ChecksRbacPermission
     {
         return static::userHas('delete');
     }
+
+    public static function canDeleteAny(): bool
+    {
+        return static::userHas('delete');
+    }
 }

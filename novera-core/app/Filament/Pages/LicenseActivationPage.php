@@ -53,6 +53,12 @@ final class LicenseActivationPage extends Page
 
     public function activate(): void
     {
+        $user = auth()->user();
+        abort_unless(
+            $user instanceof User && ($user->hasRole(RbacManager::SUPER_ADMIN_SLUG) || $user->hasPermission('plugins.manage')),
+            403,
+        );
+
         $this->validate([
             'productId' => ['required', 'string', 'max:100'],
             'licenseKey' => ['required', 'string', 'max:120'],

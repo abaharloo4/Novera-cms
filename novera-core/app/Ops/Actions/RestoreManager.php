@@ -26,11 +26,28 @@ final class RestoreManager
         }
 
         $extractDir = storage_path('app/backups/restore_'.now('UTC')->format('Ymd_His'));
-        mkdir($extractDir, 0777, true);
+        mkdir($extractDir, 0700, true);
 
         $zip = new \ZipArchive;
         if ($zip->open($zipPath) !== true) {
             throw new RuntimeException('Failed to open backup ZIP.');
+        }
+
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $opsys = 0;
+            $attr = 0;
+            if ($zip->getExternalAttributesIndex($i, $opsys, $attr)) {
+                $mode = ($attr >> 16) & 0170000;
+                if ($mode === 0120000) {
+                    $zip->close();
+                    throw new RuntimeException('Backup ZIP contains unsafe symlink entry.');
+                }
+            }
+            $entryName = str_replace('\\', '/', (string) $zip->getNameIndex($i));
+            if (str_contains($entryName, '..') || str_contains($entryName, "\0") || str_starts_with($entryName, '/')) {
+                $zip->close();
+                throw new RuntimeException('Backup ZIP contains unsafe path entry.');
+            }
         }
 
         $zip->extractTo($extractDir);
@@ -133,8 +150,12 @@ final class RestoreManager
                 escapeshellarg($dumpFile)
             );
         } elseif ($driver === 'sqlite') {
-            $dbPath = $config['database'] ?? database_path('database.sqlite');
-            $command = sprintf('cp %s %s 2>&1', escapeshellarg($dumpFile), escapeshellarg($dbPath));
+            $dbPath = (string) ($config['database'] ?? database_path('database.sqlite'));
+            if (! copy($dumpFile, $dbPath)) {
+                throw new RuntimeException('SQLite database restore copy failed.');
+            }
+
+            return;
         } else {
             throw new RuntimeException('Unsupported database driver: '.$driver);
         }

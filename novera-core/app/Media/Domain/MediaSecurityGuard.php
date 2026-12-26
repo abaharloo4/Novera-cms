@@ -41,11 +41,84 @@ final class MediaSecurityGuard
 
     public static function sanitizeSvg(string $svgContent): string
     {
-        $clean = (string) preg_replace('/<(script|foreignObject|iframe|object|embed)\b[^>]*>.*?<\/\1>/is', '', $svgContent);
-        $clean = (string) preg_replace('/<(script|foreignObject|iframe|object|embed)\b[^>]*\/?>/is', '', $clean);
-        $clean = (string) preg_replace('/\son[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $clean);
-        $clean = (string) preg_replace('/(?:href|xlink:href)\s*=\s*(?:"\s*(?:javascript|vbscript|data\s*:\s*text\/html):?[^"]*"|\'\s*(?:javascript|vbscript|data\s*:\s*text\/html):?[^\']*\'|(?:javascript|vbscript):[^\s>]+)/i', '', $clean);
+        if (trim($svgContent) === '') {
+            return '';
+        }
 
-        return trim($clean);
+        $dom = new \DOMDocument;
+        $prevUseErrors = libxml_use_internal_errors(true);
+        $loaded = $dom->loadXML($svgContent, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        libxml_clear_errors();
+        libxml_use_internal_errors($prevUseErrors);
+
+        if (! $loaded || $dom->documentElement === null || strtolower($dom->documentElement->localName) !== 'svg') {
+            return '';
+        }
+
+        $allowedTags = [
+            'svg', 'g', 'path', 'circle', 'ellipse', 'rect', 'line',
+            'polyline', 'polygon', 'defs', 'lineargradient', 'radialgradient',
+            'stop', 'clippath', 'title', 'desc', 'symbol',
+        ];
+        $allowedAttrs = [
+            'id', 'class', 'xmlns', 'viewbox', 'width', 'height', 'fill',
+            'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-linecap',
+            'stroke-linejoin', 'stroke-opacity', 'stroke-dasharray', 'd', 'cx', 'cy',
+            'r', 'rx', 'ry', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'points', 'transform',
+            'opacity', 'offset', 'stop-color', 'stop-opacity', 'clip-path',
+            'preserveaspectratio', 'aria-hidden', 'aria-label', 'role', 'focusable',
+        ];
+
+        self::sanitizeSvgNode($dom->documentElement, $allowedTags, $allowedAttrs);
+
+        return trim((string) $dom->saveXML($dom->documentElement));
+    }
+
+    /**
+     * @param  list<string>  $allowedTags
+     * @param  list<string>  $allowedAttrs
+     */
+    private static function sanitizeSvgNode(\DOMNode $node, array $allowedTags, array $allowedAttrs): void
+    {
+        if (! $node instanceof \DOMElement) {
+            return;
+        }
+
+        $tagName = strtolower($node->localName);
+        if (! in_array($tagName, $allowedTags, true)) {
+            $node->parentNode?->removeChild($node);
+
+            return;
+        }
+
+        $toRemove = [];
+        foreach ($node->attributes as $attr) {
+            $attrName = strtolower($attr->nodeName);
+            $attrVal = html_entity_decode(trim($attr->nodeValue ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $attrValNorm = strtolower((string) preg_replace('/[\x00-\x20]+/', '', $attrVal));
+
+            if (
+                ! in_array($attrName, $allowedAttrs, true)
+                || str_starts_with($attrName, 'on')
+                || str_contains($attrValNorm, 'javascript:')
+                || str_contains($attrValNorm, 'vbscript:')
+                || str_contains($attrValNorm, 'data:text/html')
+                || str_contains($attrValNorm, 'expression(')
+            ) {
+                $toRemove[] = $attr->nodeName;
+            }
+        }
+        foreach ($toRemove as $name) {
+            $node->removeAttribute($name);
+        }
+
+        $children = iterator_to_array($node->childNodes);
+        foreach ($children as $child) {
+            if ($child instanceof \DOMElement) {
+                self::sanitizeSvgNode($child, $allowedTags, $allowedAttrs);
+            } elseif ($child instanceof \DOMComment || $child instanceof \DOMProcessingInstruction) {
+                $node->removeChild($child);
+            }
+        }
     }
 }

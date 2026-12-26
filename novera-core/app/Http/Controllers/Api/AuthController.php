@@ -42,7 +42,7 @@ final class AuthController extends Controller
 
         // TOTP verification if enabled
         if ($user->totp_enabled && $user->totp_secret) {
-            if (! $validated['totp_code'] || ! Totp::verify($user->totp_secret, $validated['totp_code'])) {
+            if (empty($validated['totp_code']) || ! Totp::verify($user->totp_secret, (string) $validated['totp_code'])) {
                 return ProblemDetails::response(
                     code: 'auth.invalid_totp',
                     title: 'Invalid TOTP code',
@@ -237,7 +237,19 @@ final class AuthController extends Controller
             );
         }
 
+        $totpRateKey = "totp:{$user->id}";
+        if (RateLimiter::tooManyAttempts($totpRateKey, 5)) {
+            return ProblemDetails::response(
+                code: 'auth.totp_rate_limited',
+                title: 'Too many TOTP attempts',
+                status: 429,
+                detail: 'Too many invalid TOTP attempts. Try again later.',
+            );
+        }
+
         if (! Totp::verify($user->totp_secret, $validated['code'])) {
+            RateLimiter::hit($totpRateKey, 300);
+
             return ProblemDetails::response(
                 code: 'auth.invalid_totp',
                 title: 'Invalid TOTP code',
@@ -245,6 +257,8 @@ final class AuthController extends Controller
                 detail: 'The provided code is invalid.',
             );
         }
+
+        RateLimiter::clear($totpRateKey);
 
         $user->totp_enabled = false;
         $user->totp_secret = null;
