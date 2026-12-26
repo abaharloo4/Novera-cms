@@ -65,6 +65,7 @@ class SettingResource extends Resource
                         'int' => 'عدد',
                         'bool' => 'بله/خیر',
                         'json' => 'JSON',
+                        'secret' => 'رمز (رمزنگاری‌شده)',
                     ])
                     ->default('string')
                     ->required(),
