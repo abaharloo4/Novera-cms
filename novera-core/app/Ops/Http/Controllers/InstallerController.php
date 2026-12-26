@@ -8,12 +8,13 @@ use App\Ops\Actions\CreateSuperAdmin;
 use App\Ops\Actions\EnvWriter;
 use App\Ops\Actions\InstallerGuard;
 use App\Ops\Actions\RequirementsChecker;
+use App\PageBuilder\Actions\DocumentService;
+use App\PageBuilder\Models\BuilderDocument;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 final class InstallerController extends Controller
@@ -88,9 +89,16 @@ final class InstallerController extends Controller
             Artisan::call('db:seed', ['--force' => true]);
 
             // Create Super Admin via shared action
-            app(CreateSuperAdmin::class)->handle(
+            $admin = app(CreateSuperAdmin::class)->handle(
                 email: (string) $validated['admin_email'],
                 password: (string) $validated['admin_password'],
+            );
+
+            // Ensure an initial published home page exists so "/" returns 200 after install
+            $this->ensureInitialHomePage(
+                siteName: (string) $validated['site_name'],
+                locale: (string) $validated['locale'],
+                authorId: (int) $admin->id,
             );
 
             // Lock installer
@@ -114,7 +122,17 @@ final class InstallerController extends Controller
         config(['database.default' => $connection]);
 
         if ($connection === 'sqlite') {
-            config(["database.connections.{$connection}.database" => (string) $data['db_database']]);
+            $dbPath = (string) $data['db_database'];
+            if ($dbPath !== ':memory:') {
+                $dbDir = dirname($dbPath);
+                if (! is_dir($dbDir)) {
+                    mkdir($dbDir, 0775, true);
+                }
+                if (! is_file($dbPath)) {
+                    touch($dbPath);
+                }
+            }
+            config(["database.connections.{$connection}.database" => $dbPath]);
 
             return;
         }
@@ -152,6 +170,7 @@ final class InstallerController extends Controller
 
         if ((string) config('app.key', '') === '') {
             $values['APP_KEY'] = 'base64:'.base64_encode(random_bytes(32));
+            config(['app.key' => $values['APP_KEY']]);
         }
 
         if ($data['db_connection'] !== 'sqlite') {
@@ -162,5 +181,49 @@ final class InstallerController extends Controller
         }
 
         app(EnvWriter::class)->set($envPath, $values);
+    }
+
+    private function ensureInitialHomePage(string $siteName, string $locale, int $authorId): void
+    {
+        $exists = BuilderDocument::query()
+            ->where('slug', 'home')
+            ->where('locale', $locale)
+            ->exists();
+
+        if ($exists) {
+            return;
+        }
+
+        $documents = app(DocumentService::class);
+        $home = $documents->create(
+            title: $siteName,
+            docType: 'page',
+            locale: $locale,
+            slug: 'home',
+            initialPayload: [
+                'schema_version' => 1,
+                'type' => 'page',
+                'sections' => [[
+                    'id' => 'welcome',
+                    'type' => 'section',
+                    'style' => ['padding_block' => ['desktop' => 64, 'mobile' => 32]],
+                    'children' => [[
+                        'id' => 'welcome_box',
+                        'type' => 'container',
+                        'settings' => ['layout' => 'stack', 'gap' => 16],
+                        'children' => [
+                            ['id' => 'welcome_heading', 'type' => 'heading', 'settings' => ['text' => $siteName, 'level' => 1]],
+                            ['id' => 'welcome_text', 'type' => 'rich_text', 'settings' => ['html' => $locale === 'en'
+                                ? '<p>Your Novera CMS site is ready. Open the admin panel to edit this page.</p>'
+                                : '<p>سایت شما با نوورا CMS آماده است. برای ویرایش این صفحه وارد پنل مدیریت شوید.</p>']],
+                            ['id' => 'welcome_cta', 'type' => 'button', 'settings' => ['label' => $locale === 'en' ? 'Open Admin Panel' : 'ورود به پنل مدیریت', 'url' => '/admin', 'target' => '_self']],
+                        ],
+                    ]],
+                ]],
+            ],
+            authorId: $authorId,
+        );
+
+        $documents->publish($home, (string) $authorId);
     }
 }

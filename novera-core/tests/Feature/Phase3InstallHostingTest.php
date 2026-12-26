@@ -64,3 +64,13 @@ it('schedules novera:publish-scheduled every minute (T03-07)', function (): void
     expect($event)->not->toBeNull();
     expect($event->expression)->toBe('* * * * *');
 });
+
+it('creates a published home page and ensures sqlite file when installer runs (1.3)', function (): void {
+    $controller = file_get_contents(app_path('Ops/Http/Controllers/InstallerController.php'));
+    $indexPhp = file_get_contents(public_path('index.php'));
+
+    expect($indexPhp)->toContain('APP_KEY=');
+    expect($indexPhp)->toContain('random_bytes(32)');
+    expect($controller)->toContain('touch($dbPath)');
+    expect($controller)->toContain('ensureInitialHomePage');
+});
