@@ -29,7 +29,7 @@
 - Minimum clear space: `0.25 × height` on all sides. Minimum size: `20px`.
 
 ## 4. Typography System
-- **Persian**: `Estedad` (Primary), fallback `Vazirmatn`, `system-ui`, `sans-serif`.
+- **Persian**: `Estedad` (only Persian font), `system-ui`, `sans-serif`.
 - **English / Display**: `Space Grotesk`, `Inter`, `system-ui`, `sans-serif`.
 - **Technical / Data / Keys**: `IBM Plex Mono`, `ui-monospace`, `monospace`.
 - Minimum Persian line-height: `1.65` (`leading-relaxed`). Zero `letter-spacing` on Persian text.
