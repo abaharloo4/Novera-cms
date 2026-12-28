@@ -6,7 +6,7 @@
 
 @theme {
     --font-sans: 'Estedad', system-ui, sans-serif;
-    --font-display: 'Space Grotesk', 'Estedad', 'Vazirmatn', system-ui, sans-serif;
+    --font-display: 'Space Grotesk', 'Estedad', system-ui, sans-serif;
     --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
     --color-nv-void: #111521;
     --color-nv-graphite: #252C3A;

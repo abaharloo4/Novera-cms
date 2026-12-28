@@ -10,6 +10,7 @@ use App\Plugins\Models\Plugin;
 use App\Plugins\Registries\ExtensionRegistry;
 use Composer\Autoload\ClassLoader;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Throwable;
@@ -173,6 +174,10 @@ final class PluginBootstrapper
     private function canQueryPlugins(): bool
     {
         try {
+            if (Model::getConnectionResolver() === null) {
+                return false;
+            }
+
             return Schema::hasTable('plugins');
         } catch (Throwable) {
             return false;

@@ -6,10 +6,9 @@
     <title>نصب نوورا CMS: پیکربندی دیتابیس</title>
     <link rel="stylesheet" href="{{ asset('fonts/estedad/index.css') }}">
     <link rel="stylesheet" href="{{ asset('fonts/ibm-plex-mono/index.css') }}">
-    <link rel="stylesheet" href="{{ asset('fonts/vazirmatn/index.css') }}">
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { font-family: 'Estedad', 'Vazirmatn', system-ui, sans-serif; background: #111521; color: #F4F6FA; line-height: 1.75; padding: 1.5rem; min-height: 100vh; }
+        body { font-family: 'Estedad', system-ui, sans-serif; background: #111521; color: #F4F6FA; line-height: 1.75; padding: 1.5rem; min-height: 100vh; }
         .container { max-inline-size: 46rem; margin-inline: auto; background: #252C3A; border-radius: 0.75rem; padding: 2rem; border: 1px solid #343E52; }
         .brand { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.25rem; padding-bottom: 1rem; border-bottom: 1px solid #343E52; }
         .brand-tag { font-family: 'IBM Plex Mono', monospace; font-size: 0.75rem; color: #78C9D4; letter-spacing: 0.08em; }

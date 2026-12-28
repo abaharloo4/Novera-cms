@@ -46,7 +46,7 @@
             margin: 0;
             background: var(--nv-store-bg);
             color: var(--nv-store-text);
-            font-family: var(--nv-font-sans, 'Estedad', 'Vazirmatn', system-ui, sans-serif);
+            font-family: var(--nv-font-sans, 'Estedad', system-ui, sans-serif);
             line-height: 1.7;
             letter-spacing: 0;
             overflow-x: hidden;

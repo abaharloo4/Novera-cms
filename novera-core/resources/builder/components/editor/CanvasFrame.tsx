@@ -145,7 +145,6 @@ export function CanvasFrame({
     const canvasSrcDoc = useMemo(() => {
         const origin = typeof window !== 'undefined' ? window.location.origin : '';
         const estedadHref = `${origin}/fonts/estedad/index.css`;
-        const vazirHref = `${origin}/fonts/vazirmatn/index.css`;
         const primary = tokens.primary || '#6658E8';
         const bg = tokens.bg || '#F4F6FA';
         const surface = tokens.surface || '#FFFFFF';
@@ -158,7 +157,7 @@ export function CanvasFrame({
         const bodyHtml =
             serverHtml !== null ? serverHtml : renderFallbackHtml(doc.sections, selectedNodeId, viewport);
 
-        return `<!DOCTYPE html><html dir="${direction}"><head><meta charset="utf-8"><link rel="stylesheet" href="${estedadHref}"><link rel="stylesheet" href="${vazirHref}"><style>:root{--nv-color-surface:${surface};--nv-color-bg:${bg};--nv-color-text:${text};--nv-color-primary:${primary};}body{margin:0;padding:16px;font-family:'Estedad','Vazirmatn',system-ui,sans-serif;line-height:1.7;background:var(--nv-color-bg);color:var(--nv-color-text);}[class*="nb-n-"]{cursor:pointer;transition:outline-color 120ms ease;}${serverCss}${selectedRule}</style></head><body>${bodyHtml || '<p style="color:#8792A5;text-align:center;">برای شروع یک بلوک را بکشید یا کلیک کنید</p>'}<script>
+        return `<!DOCTYPE html><html dir="${direction}"><head><meta charset="utf-8"><link rel="stylesheet" href="${estedadHref}"><style>:root{--nv-color-surface:${surface};--nv-color-bg:${bg};--nv-color-text:${text};--nv-color-primary:${primary};}body{margin:0;padding:16px;font-family:'Estedad',system-ui,sans-serif;line-height:1.7;background:var(--nv-color-bg);color:var(--nv-color-text);}[class*="nb-n-"]{cursor:pointer;transition:outline-color 120ms ease;}${serverCss}${selectedRule}</style></head><body>${bodyHtml || '<p style="color:#8792A5;text-align:center;">برای شروع یک بلوک را بکشید یا کلیک کنید</p>'}<script>
 document.addEventListener('click',function(e){var el=e.target.closest('[data-node-id], [class*="nb-n-"]');if(!el)return;var id=el.getAttribute('data-node-id');if(!id){var m=el.className.match(/nb-n-([a-zA-Z0-9_-]+)/);if(m)id=m[1];}if(id){window.parent.postMessage({kind:'NOVERA_SELECT_NODE',payload:{nodeId:id}},'*');}});
 document.addEventListener('dblclick',function(e){var fieldEl=e.target.closest('[data-inline-field]');var nodeEl=e.target.closest('[data-node-id]');if(fieldEl&&nodeEl){fieldEl.setAttribute('contenteditable','true');fieldEl.focus();var onBlur=function(){fieldEl.removeAttribute('contenteditable');fieldEl.removeEventListener('blur',onBlur);window.parent.postMessage({kind:'NOVERA_INLINE_EDIT',payload:{nodeId:nodeEl.getAttribute('data-node-id'),field:fieldEl.getAttribute('data-inline-field'),value:fieldEl.innerText}},'*');};fieldEl.addEventListener('blur',onBlur);}});
 </script></body></html>`;

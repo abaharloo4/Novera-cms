@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Support\LocalAvatarProvider;
 use App\Plugins\Registries\ExtensionRegistry;
 use Filament\FontProviders\LocalFontProvider;
 use Filament\Http\Middleware\Authenticate;
@@ -33,6 +34,7 @@ class AdminPanelProvider extends PanelProvider
             ->brandLogo(fn () => view('components.novera-logo', ['size' => 24, 'subtitle' => 'پنل مدیریت']))
             ->login()
             ->font('Estedad', url: asset('fonts/estedad/index.css'), provider: LocalFontProvider::class)
+            ->defaultAvatarProvider(LocalAvatarProvider::class)
             ->colors([
                 'primary' => Color::hex('#6658E8'),
                 'gray' => Color::Slate,
