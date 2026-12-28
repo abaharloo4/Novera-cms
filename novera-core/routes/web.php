@@ -29,6 +29,25 @@ Route::get('/health', static function (Request $request, HealthChecker $health) 
     return response()->json($report, $report['status'] === 'healthy' ? 200 : 503);
 })->name('novera.health');
 
+Route::get('/builder-assets/fonts/estedad/{file}', static function (string $file) {
+    $allowed = [
+        'index.css' => 'text/css; charset=UTF-8',
+        'estedad-var-1.woff2' => 'font/woff2',
+        'estedad-var-2.woff2' => 'font/woff2',
+        'estedad-var-3.woff2' => 'font/woff2',
+        'estedad-var-4.woff2' => 'font/woff2',
+    ];
+    abort_unless(isset($allowed[$file]), 404);
+    $path = public_path("fonts/estedad/{$file}");
+    abort_unless(is_file($path), 404);
+
+    return response()->file($path, [
+        'Content-Type' => $allowed[$file],
+        'Access-Control-Allow-Origin' => '*',
+        'Cache-Control' => 'public, max-age=31536000, immutable',
+    ]);
+})->name('novera.builder.font');
+
 // Installer routes (no auth — runs before system is installed)
 Route::middleware(['web', SecurityHeadersMiddleware::class.':frontend'])
     ->prefix('installer')

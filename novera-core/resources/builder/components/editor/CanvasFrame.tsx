@@ -144,7 +144,7 @@ export function CanvasFrame({
 
     const canvasSrcDoc = useMemo(() => {
         const origin = typeof window !== 'undefined' ? window.location.origin : '';
-        const estedadHref = `${origin}/fonts/estedad/index.css`;
+        const estedadHref = `${origin}/builder-assets/fonts/estedad/index.css`;
         const primary = tokens.primary || '#6658E8';
         const bg = tokens.bg || '#F4F6FA';
         const surface = tokens.surface || '#FFFFFF';
