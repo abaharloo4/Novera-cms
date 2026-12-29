@@ -6,30 +6,17 @@ namespace App\PageBuilder\Domain;
 
 final class CompilerService
 {
-    /** @var array<string, string> */
-    private const array LOGICAL_CSS_MAP = [
-        'padding' => 'padding',
-        'padding_inline' => 'padding-inline',
-        'padding_block' => 'padding-block',
-        'margin_block' => 'margin-block',
-        'background' => 'background-color',
-        'color' => 'color',
-        'font_size' => 'font-size',
-        'text_align' => 'text-align',
-        'border_radius' => 'border-radius',
-        'gap' => 'gap',
-    ];
-
     public function __construct(
         private readonly BlockRegistry $registry,
         private readonly DocumentSchemaValidator $validator,
+        private readonly StyleCompiler $styleCompiler = new StyleCompiler,
     ) {}
 
     /**
      * @param  array<string, mixed>  $document
      * @return array{html: string, css: string, dynamic_slots: array<string, array<string, mixed>>, content_hash: string}
      */
-    public function compile(array $document): array
+    public function compile(array $document, bool $allowCustomCss = false, bool $previewMode = false): array
     {
         $validated = $this->validator->validate($document, $this->registry);
 
@@ -43,12 +30,15 @@ final class CompilerService
         $sections = $validated['sections'];
 
         foreach ($sections as $section) {
-            $htmlParts[] = $this->compileNode($section, $desktopRules, $tabletRules, $mobileRules, $dynamicSlots);
+            $htmlParts[] = $this->compileNode($section, $desktopRules, $tabletRules, $mobileRules, $dynamicSlots, $allowCustomCss, $previewMode);
         }
 
         $html = implode("\n", $htmlParts);
+        /** @var array<string, mixed> $docMeta */
+        $docMeta = is_array($validated['meta'] ?? null) ? $validated['meta'] : [];
+        $rootRule = $this->styleCompiler->compileRootTokens($docMeta);
         $baseRules = $this->baseBlockRules($html);
-        $cssParts = array_merge($baseRules, $desktopRules);
+        $cssParts = array_merge($rootRule !== '' ? [$rootRule] : [], $baseRules, $desktopRules);
         if ($tabletRules !== []) {
             $cssParts[] = "@media (max-width: 1024px) {\n".implode("\n", $tabletRules)."\n}";
         }
@@ -58,12 +48,15 @@ final class CompilerService
 
         $html = implode("\n", $htmlParts);
         $css = implode("\n", $cssParts);
+        $hashHtml = $previewMode
+            ? (string) preg_replace('/ data-node-(?:id|type)="[^"]*"/', '', $html)
+            : $html;
 
         return [
             'html' => $html,
             'css' => $css,
             'dynamic_slots' => $dynamicSlots,
-            'content_hash' => hash('sha256', $html."\n".$css),
+            'content_hash' => hash('sha256', $hashHtml."\n".$css),
         ];
     }
 
@@ -80,6 +73,8 @@ final class CompilerService
         array &$tabletRules,
         array &$mobileRules,
         array &$dynamicSlots,
+        bool $allowCustomCss,
+        bool $previewMode,
     ): string {
         $id = is_string($node['id'] ?? null) ? $node['id'] : 'node';
         $type = is_string($node['type'] ?? null) ? $node['type'] : '';
@@ -89,13 +84,32 @@ final class CompilerService
         $style = is_array($node['style'] ?? null) ? $node['style'] : [];
         /** @var array<string, mixed> $settings */
         $settings = is_array($node['settings'] ?? null) ? $node['settings'] : [];
+        /** @var array<string, mixed> $meta */
+        $meta = is_array($node['meta'] ?? null) ? $node['meta'] : [];
 
-        $this->collectStyles($class, $type, $settings, $style, $desktopRules, $tabletRules, $mobileRules);
+        $this->styleCompiler->collect($class, $type, $settings, $style, $meta, $desktopRules, $tabletRules, $mobileRules, $allowCustomCss);
+
+        $classList = [$class];
+        /** @var array<string, mixed> $visibility */
+        $visibility = is_array($node['visibility'] ?? null) ? $node['visibility'] : [];
+        if (($visibility['desktop'] ?? true) === false) {
+            $classList[] = 'nb-hide-desktop';
+        }
+        if (($visibility['tablet'] ?? true) === false) {
+            $classList[] = 'nb-hide-tablet';
+        }
+        if (($visibility['mobile'] ?? true) === false) {
+            $classList[] = 'nb-hide-mobile';
+        }
+        if (is_string($meta['custom_classes'] ?? null) && $meta['custom_classes'] !== '') {
+            $classList[] = $meta['custom_classes'];
+        }
+        $combinedClass = implode(' ', $classList);
 
         $block = $this->registry->get($type);
 
         if ($block === null) {
-            return sprintf('<div class="nb-placeholder %s" data-missing-block="%s"></div>', $class, e($type));
+            return sprintf('<div class="nb-placeholder %s" data-missing-block="%s"></div>', $combinedClass, e($type));
         }
 
         if ($block->isDynamic) {
@@ -104,7 +118,7 @@ final class CompilerService
                 'settings' => $settings,
                 'bindings' => $node['bindings'] ?? [],
                 'conditions' => $node['conditions'] ?? [],
-                'class' => $class,
+                'class' => $combinedClass,
             ];
 
             return "<!-- @novera:slot:{$id} -->";
@@ -117,120 +131,26 @@ final class CompilerService
                 if (is_array($child)) {
                     /** @var array<string, mixed> $childArray */
                     $childArray = $child;
-                    $parts[] = $this->compileNode($childArray, $desktopRules, $tabletRules, $mobileRules, $dynamicSlots);
+                    $parts[] = $this->compileNode($childArray, $desktopRules, $tabletRules, $mobileRules, $dynamicSlots, $allowCustomCss, $previewMode);
                 }
             }
             $childrenHtml = implode("\n", $parts);
         }
 
-        return ($block->renderer)($settings, $childrenHtml, $class);
-    }
-
-    /**
-     * @param  array<string, mixed>  $settings
-     * @param  array<string, mixed>  $style
-     * @param  list<string>  $desktopRules
-     * @param  list<string>  $tabletRules
-     * @param  list<string>  $mobileRules
-     */
-    private function collectStyles(
-        string $class,
-        string $type,
-        array $settings,
-        array $style,
-        array &$desktopRules,
-        array &$tabletRules,
-        array &$mobileRules,
-    ): void {
-        $desktopDecls = [];
-        $tabletDecls = [];
-        $mobileDecls = [];
-
-        if ($type === 'container') {
-            $layout = ($settings['layout'] ?? 'flex') === 'grid' ? 'grid' : 'flex';
-            $desktopDecls[] = "display: {$layout};";
-
-            if ($layout === 'grid' && isset($settings['columns'])) {
-                $cols = $settings['columns'];
-                if (is_array($cols)) {
-                    if (is_numeric($cols['desktop'] ?? null)) {
-                        $desktopDecls[] = 'grid-template-columns: repeat('.max(1, (int) $cols['desktop']).', minmax(0, 1fr));';
-                    }
-                    if (is_numeric($cols['tablet'] ?? null)) {
-                        $tabletDecls[] = 'grid-template-columns: repeat('.max(1, (int) $cols['tablet']).', minmax(0, 1fr));';
-                    }
-                    if (is_numeric($cols['mobile'] ?? null)) {
-                        $mobileDecls[] = 'grid-template-columns: repeat('.max(1, (int) $cols['mobile']).', minmax(0, 1fr));';
-                    }
-                } elseif (is_numeric($cols)) {
-                    $desktopDecls[] = 'grid-template-columns: repeat('.max(1, (int) $cols).', minmax(0, 1fr));';
-                }
-            }
-
-            if (is_numeric($settings['gap'] ?? null)) {
-                $desktopDecls[] = 'gap: '.max(0, (int) $settings['gap']).'px;';
-            }
+        $rendered = ($block->renderer)($settings, $childrenHtml, $combinedClass);
+        if (! $previewMode) {
+            return $rendered;
         }
 
-        if ($type === 'spacer') {
-            $height = is_numeric($settings['height'] ?? null) ? max(0, (int) $settings['height']) : 32;
-            $desktopDecls[] = "block-size: {$height}px;";
-        }
+        $safeId = e($id);
+        $safeType = e($type);
 
-        if ($type === 'icon') {
-            $size = is_numeric($settings['size'] ?? null) ? max(12, min(128, (int) $settings['size'])) : 28;
-            $desktopDecls[] = "font-size: {$size}px;";
-        }
-
-        foreach ($style as $prop => $val) {
-            if (! isset(self::LOGICAL_CSS_MAP[$prop])) {
-                continue;
-            }
-
-            $cssProp = self::LOGICAL_CSS_MAP[$prop];
-
-            if (is_array($val) && isset($val['$token']) && is_string($val['$token'])) {
-                $tokenName = str_replace('.', '-', preg_replace('/[^a-zA-Z0-9._-]/', '', $val['$token']) ?? '');
-                $desktopDecls[] = "{$cssProp}: var(--nv-{$tokenName});";
-            } elseif (is_array($val)) {
-                if (isset($val['desktop'])) {
-                    $desktopDecls[] = "{$cssProp}: ".$this->formatCssScalar($prop, $val['desktop']).';';
-                }
-                if (isset($val['tablet'])) {
-                    $tabletDecls[] = "{$cssProp}: ".$this->formatCssScalar($prop, $val['tablet']).';';
-                }
-                if (isset($val['mobile'])) {
-                    $mobileDecls[] = "{$cssProp}: ".$this->formatCssScalar($prop, $val['mobile']).';';
-                }
-            } else {
-                $desktopDecls[] = "{$cssProp}: ".$this->formatCssScalar($prop, $val).';';
-            }
-        }
-
-        if ($desktopDecls !== []) {
-            $desktopRules[] = ".{$class} { ".implode(' ', $desktopDecls).' }';
-        }
-
-        if (is_array($style['hover'] ?? null)) {
-            $hoverDecls = [];
-            foreach ($style['hover'] as $prop => $val) {
-                if (! is_string($prop) || ! isset(self::LOGICAL_CSS_MAP[$prop])) {
-                    continue;
-                }
-                $cssProp = self::LOGICAL_CSS_MAP[$prop];
-                $hoverDecls[] = "{$cssProp}: ".$this->formatCssScalar($prop, $val).';';
-            }
-            if ($hoverDecls !== []) {
-                $desktopRules[] = ".{$class}:hover { ".implode(' ', $hoverDecls).' }';
-            }
-        }
-
-        if ($tabletDecls !== []) {
-            $tabletRules[] = "  .{$class} { ".implode(' ', $tabletDecls).' }';
-        }
-        if ($mobileDecls !== []) {
-            $mobileRules[] = "  .{$class} { ".implode(' ', $mobileDecls).' }';
-        }
+        return (string) preg_replace(
+            '/^(\s*<[a-zA-Z0-9]+)(\s|>)/',
+            "$1 data-node-id=\"{$safeId}\" data-node-type=\"{$safeType}\"$2",
+            $rendered,
+            1,
+        );
     }
 
     /**
@@ -251,18 +171,16 @@ final class CompilerService
         if (str_contains($html, 'nb-embed') || str_contains($html, 'nb-aparat')) {
             $rules[] = '.nb-embed iframe, .nb-aparat iframe { inline-size: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 8px; }';
         }
-
-        return $rules;
-    }
-
-    private function formatCssScalar(string $prop, mixed $value): string
-    {
-        if (is_int($value) || is_float($value)) {
-            return in_array($prop, ['padding', 'padding_inline', 'padding_block', 'margin_block', 'font_size', 'border_radius', 'gap'], true)
-                ? "{$value}px"
-                : (string) $value;
+        if (str_contains($html, 'nb-hide-desktop')) {
+            $rules[] = '@media (min-width: 1025px) { .nb-hide-desktop { display: none !important; } }';
+        }
+        if (str_contains($html, 'nb-hide-tablet')) {
+            $rules[] = '@media (min-width: 768px) and (max-width: 1024px) { .nb-hide-tablet { display: none !important; } }';
+        }
+        if (str_contains($html, 'nb-hide-mobile')) {
+            $rules[] = '@media (max-width: 767px) { .nb-hide-mobile { display: none !important; } }';
         }
 
-        return ContentSanitizer::sanitizeCssValue(is_scalar($value) ? (string) $value : '');
+        return $rules;
     }
 }

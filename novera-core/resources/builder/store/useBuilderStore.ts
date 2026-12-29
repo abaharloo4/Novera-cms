@@ -44,9 +44,21 @@ export function findNodeById(nodes: BuilderNode[] | undefined, id: string): Buil
     return null;
 }
 
+function cloneNodeWithNewIds(node: BuilderNode): BuilderNode {
+    const newId = `n_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    return {
+        ...structuredClone(node),
+        id: newId,
+        children: (node.children ?? []).map(cloneNodeWithNewIds),
+    };
+}
+
 interface BuilderState {
     document: BuilderDocument;
     selectedNodeId: string | null;
+    selectedNodeIds: string[];
+    clipboardNode: BuilderNode | null;
+    clipboardStyle: Record<string, unknown> | null;
     viewport: ViewportMode;
     styleState: StyleStateMode;
     direction: DirectionMode;
@@ -56,12 +68,24 @@ interface BuilderState {
     redoStack: BuilderCommand[];
     setDocument: (doc: BuilderDocument) => void;
     selectNode: (id: string | null) => void;
+    toggleSelectNode: (id: string, additive: boolean) => void;
     setViewport: (viewport: ViewportMode) => void;
     setStyleState: (state: StyleStateMode) => void;
     setDirection: (direction: DirectionMode) => void;
     setEditorMode: (mode: EditorMode) => void;
     runCommand: (command: BuilderCommand) => void;
     addChildNode: (parentId: string | null, node: BuilderNode) => void;
+    insertNodeAt: (parentId: string | null, index: number, node: BuilderNode) => void;
+    duplicateNode: (nodeId: string) => void;
+    copyNode: (nodeId: string) => void;
+    pasteNode: (targetParentId: string | null) => void;
+    copyStyle: (nodeId: string) => void;
+    pasteStyle: (nodeId: string) => void;
+    renameNode: (nodeId: string, label: string) => void;
+    toggleNodeLock: (nodeId: string) => void;
+    toggleNodeVisibility: (nodeId: string) => void;
+    updateNodeBreakpointVisibility: (nodeId: string, viewport: ViewportMode, visible: boolean) => void;
+    updateNodeCustomMeta: (nodeId: string, key: string, value: unknown) => void;
     updateNodeSetting: (nodeId: string, key: string, value: unknown) => void;
     updateNodeStyle: (nodeId: string, key: string, value: unknown) => void;
     updateNodeResponsiveStyle: (nodeId: string, key: string, value: unknown, viewport?: ViewportMode, state?: StyleStateMode) => void;
@@ -76,7 +100,7 @@ interface BuilderState {
 }
 
 const initialDocument: BuilderDocument = {
-    schema_version: 1,
+    schema_version: 2,
     type: 'page',
     sections: [],
 };
@@ -84,6 +108,9 @@ const initialDocument: BuilderDocument = {
 export const useBuilderStore = create<BuilderState>((set, get) => ({
     document: initialDocument,
     selectedNodeId: null,
+    selectedNodeIds: [],
+    clipboardNode: null,
+    clipboardStyle: null,
     viewport: 'desktop',
     styleState: 'normal',
     direction: 'rtl',
@@ -92,8 +119,18 @@ export const useBuilderStore = create<BuilderState>((set, get) => ({
     undoStack: [],
     redoStack: [],
 
-    setDocument: (doc) => set({ document: cloneDoc(doc), undoStack: [], redoStack: [], isDirty: false }),
-    selectNode: (id) => set({ selectedNodeId: id }),
+    setDocument: (doc) => set({ document: cloneDoc(doc), undoStack: [], redoStack: [], isDirty: false, selectedNodeId: null, selectedNodeIds: [] }),
+    selectNode: (id) => set({ selectedNodeId: id, selectedNodeIds: id ? [id] : [] }),
+    toggleSelectNode: (id, additive) => {
+        if (!additive) {
+            set({ selectedNodeId: id, selectedNodeIds: [id] });
+            return;
+        }
+        const current = get().selectedNodeIds;
+        const exists = current.includes(id);
+        const next = exists ? current.filter((item) => item !== id) : [...current, id];
+        set({ selectedNodeIds: next, selectedNodeId: next[next.length - 1] ?? null });
+    },
     setViewport: (viewport) => set({ viewport }),
     setStyleState: (styleState) => set({ styleState }),
     setDirection: (direction) => set({ direction }),
@@ -134,7 +171,184 @@ export const useBuilderStore = create<BuilderState>((set, get) => ({
                 sections: mapNodes(doc.sections, (n) => (n.id === snapshotNode.id ? null : n)),
             }),
         });
-        set({ selectedNodeId: node.id });
+        set({ selectedNodeId: node.id, selectedNodeIds: [node.id] });
+    },
+
+    insertNodeAt: (parentId, index, node) => {
+        const snapshotNode = structuredClone(node);
+        get().runCommand({
+            label: `Insert ${node.type}`,
+            execute: (doc) => {
+                if (parentId === null) {
+                    const next = [...doc.sections];
+                    next.splice(Math.max(0, Math.min(index, next.length)), 0, structuredClone(snapshotNode));
+                    return { ...doc, sections: next };
+                }
+                return {
+                    ...doc,
+                    sections: mapNodes(doc.sections, (n) => {
+                        if (n.id !== parentId) return n;
+                        const next = [...(n.children ?? [])];
+                        next.splice(Math.max(0, Math.min(index, next.length)), 0, structuredClone(snapshotNode));
+                        return { ...n, children: next };
+                    }),
+                };
+            },
+            undo: (doc) => ({
+                ...doc,
+                sections: mapNodes(doc.sections, (n) => (n.id === snapshotNode.id ? null : n)),
+            }),
+        });
+        set({ selectedNodeId: node.id, selectedNodeIds: [node.id] });
+    },
+
+    duplicateNode: (nodeId) => {
+        const original = findNodeById(get().document.sections, nodeId);
+        if (!original) return;
+        const copy = cloneNodeWithNewIds(original);
+        const before = cloneDoc(get().document);
+
+        const insertAfter = (list: BuilderNode[]): BuilderNode[] => {
+            const idx = list.findIndex((n) => n.id === nodeId);
+            if (idx !== -1) {
+                const next = [...list];
+                next.splice(idx + 1, 0, structuredClone(copy));
+                return next;
+            }
+            return list.map((n) => ({ ...n, children: insertAfter(n.children ?? []) }));
+        };
+
+        get().runCommand({
+            label: `Duplicate ${nodeId}`,
+            execute: (doc) => ({ ...doc, sections: insertAfter(doc.sections ?? []) }),
+            undo: () => cloneDoc(before),
+        });
+        set({ selectedNodeId: copy.id, selectedNodeIds: [copy.id] });
+    },
+
+    copyNode: (nodeId) => {
+        const node = findNodeById(get().document.sections, nodeId);
+        if (!node) return;
+        set({ clipboardNode: structuredClone(node) });
+    },
+
+    pasteNode: (targetParentId) => {
+        const clip = get().clipboardNode;
+        if (!clip) return;
+        get().addChildNode(targetParentId, cloneNodeWithNewIds(clip));
+    },
+
+    copyStyle: (nodeId) => {
+        const node = findNodeById(get().document.sections, nodeId);
+        if (!node) return;
+        set({ clipboardStyle: structuredClone(node.style ?? {}) });
+    },
+
+    pasteStyle: (nodeId) => {
+        const styleClip = get().clipboardStyle;
+        const existing = findNodeById(get().document.sections, nodeId);
+        if (!styleClip || !existing) return;
+        const prevStyle = structuredClone(existing.style ?? {});
+        const nextStyle = structuredClone(styleClip);
+
+        get().runCommand({
+            label: `Paste style ${nodeId}`,
+            execute: (doc) => ({
+                ...doc,
+                sections: mapNodes(doc.sections, (n) => (n.id === nodeId ? { ...n, style: structuredClone(nextStyle) } : n)),
+            }),
+            undo: (doc) => ({
+                ...doc,
+                sections: mapNodes(doc.sections, (n) => (n.id === nodeId ? { ...n, style: structuredClone(prevStyle) } : n)),
+            }),
+        });
+    },
+
+    renameNode: (nodeId, label) => {
+        const existing = findNodeById(get().document.sections, nodeId);
+        if (!existing) return;
+        const prevLabel = existing.label ?? '';
+        get().runCommand({
+            label: `Rename ${nodeId}`,
+            execute: (doc) => ({
+                ...doc,
+                sections: mapNodes(doc.sections, (n) => (n.id === nodeId ? { ...n, label } : n)),
+            }),
+            undo: (doc) => ({
+                ...doc,
+                sections: mapNodes(doc.sections, (n) => (n.id === nodeId ? { ...n, label: prevLabel } : n)),
+            }),
+        });
+    },
+
+    toggleNodeLock: (nodeId) => {
+        const existing = findNodeById(get().document.sections, nodeId);
+        if (!existing) return;
+        const prev = Boolean(existing.locked);
+        get().runCommand({
+            label: `Lock ${nodeId}`,
+            execute: (doc) => ({
+                ...doc,
+                sections: mapNodes(doc.sections, (n) => (n.id === nodeId ? { ...n, locked: !prev } : n)),
+            }),
+            undo: (doc) => ({
+                ...doc,
+                sections: mapNodes(doc.sections, (n) => (n.id === nodeId ? { ...n, locked: prev } : n)),
+            }),
+        });
+    },
+
+    toggleNodeVisibility: (nodeId) => {
+        const existing = findNodeById(get().document.sections, nodeId);
+        if (!existing) return;
+        const prev = Boolean(existing.hidden);
+        get().runCommand({
+            label: `Hide ${nodeId}`,
+            execute: (doc) => ({
+                ...doc,
+                sections: mapNodes(doc.sections, (n) => (n.id === nodeId ? { ...n, hidden: !prev } : n)),
+            }),
+            undo: (doc) => ({
+                ...doc,
+                sections: mapNodes(doc.sections, (n) => (n.id === nodeId ? { ...n, hidden: prev } : n)),
+            }),
+        });
+    },
+
+    updateNodeBreakpointVisibility: (nodeId, viewport, visible) => {
+        const existing = findNodeById(get().document.sections, nodeId);
+        if (!existing) return;
+        const prevVis = structuredClone(existing.visibility ?? { desktop: true, tablet: true, mobile: true });
+        const nextVis = { ...prevVis, [viewport]: visible };
+        get().runCommand({
+            label: `Visibility ${viewport}`,
+            execute: (doc) => ({
+                ...doc,
+                sections: mapNodes(doc.sections, (n) => (n.id === nodeId ? { ...n, visibility: { ...nextVis } } : n)),
+            }),
+            undo: (doc) => ({
+                ...doc,
+                sections: mapNodes(doc.sections, (n) => (n.id === nodeId ? { ...n, visibility: { ...prevVis } } : n)),
+            }),
+        });
+    },
+
+    updateNodeCustomMeta: (nodeId, key, value) => {
+        const existing = findNodeById(get().document.sections, nodeId);
+        if (!existing) return;
+        const prevMeta = structuredClone(existing.meta ?? {});
+        const nextMeta = { ...prevMeta, [key]: structuredClone(value) };
+        get().runCommand({
+            label: `Node meta ${key}`,
+            execute: (doc) => ({
+                ...doc,
+                sections: mapNodes(doc.sections, (n) => (n.id === nodeId ? { ...n, meta: structuredClone(nextMeta) } : n)),
+            }),
+            undo: (doc) => ({
+                ...doc,
+                sections: mapNodes(doc.sections, (n) => (n.id === nodeId ? { ...n, meta: structuredClone(prevMeta) } : n)),
+            }),
+        });
     },
 
     updateNodeSetting: (nodeId, key, value) => {
@@ -200,19 +414,19 @@ export const useBuilderStore = create<BuilderState>((set, get) => ({
                 sections: mapNodes(doc.sections, (n) => {
                     if (n.id !== nodeId) return n;
                     const nextStyle = structuredClone(n.style ?? {});
-                    if (state === 'hover') {
-                        const hoverMap = (typeof nextStyle.hover === 'object' && nextStyle.hover !== null
-                            ? nextStyle.hover
+                    if (state !== 'normal') {
+                        const stateMap = (typeof nextStyle[state] === 'object' && nextStyle[state] !== null
+                            ? nextStyle[state]
                             : {}) as Record<string, unknown>;
                         if (nextValue === '' || nextValue === null || nextValue === undefined) {
-                            delete hoverMap[key];
+                            delete stateMap[key];
                         } else {
-                            hoverMap[key] = structuredClone(nextValue);
+                            stateMap[key] = structuredClone(nextValue);
                         }
-                        if (Object.keys(hoverMap).length === 0) {
-                            delete nextStyle.hover;
+                        if (Object.keys(stateMap).length === 0) {
+                            delete nextStyle[state];
                         } else {
-                            nextStyle.hover = hoverMap;
+                            nextStyle[state] = stateMap;
                         }
                         return { ...n, style: nextStyle };
                     }

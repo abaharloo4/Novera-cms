@@ -195,7 +195,7 @@ final class PageBuilderController extends Controller
         ]);
 
         try {
-            $compiled = $compiler->compile($validated['document']);
+            $compiled = $compiler->compile($validated['document'], previewMode: true);
         } catch (InvalidArgumentException $e) {
             return response()->json([
                 'message' => 'خطا در کامپایل پیش‌نمایش: '.$e->getMessage(),

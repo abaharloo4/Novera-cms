@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type RefObject } from 'react';
 import type { BuilderDocument, BuilderNode, DirectionMode, ViewportMode } from '../../types';
 import { escapeHtml, VIEWPORT_WIDTHS } from './constants';
+import { ColumnPresetPicker } from './presets/ColumnPresetPicker';
 
 interface CanvasFrameProps {
     iframeRef: RefObject<HTMLIFrameElement | null>;
@@ -9,9 +10,11 @@ interface CanvasFrameProps {
     direction: DirectionMode;
     viewport: ViewportMode;
     tokens: Record<string, string>;
+    fonts?: Record<string, string | number>;
     renderUrl?: string;
     csrfToken?: string;
     onDropBlockType: (blockType: string) => void;
+    onSelectPreset?: (presetId: string) => void;
 }
 
 function resolveStyleScalar(v: unknown, viewport: ViewportMode): string {
@@ -98,9 +101,11 @@ export function CanvasFrame({
     direction,
     viewport,
     tokens,
+    fonts = {},
     renderUrl,
     csrfToken,
     onDropBlockType,
+    onSelectPreset,
 }: CanvasFrameProps) {
     const [serverHtml, setServerHtml] = useState<string | null>(null);
     const [serverCss, setServerCss] = useState<string>('');
@@ -146,9 +151,16 @@ export function CanvasFrame({
         const origin = typeof window !== 'undefined' ? window.location.origin : '';
         const estedadHref = `${origin}/builder-assets/fonts/estedad/index.css`;
         const primary = tokens.primary || '#6658E8';
+        const secondary = tokens.secondary || '#252C3A';
+        const accent = tokens.accent || '#C7F36B';
         const bg = tokens.bg || '#F4F6FA';
         const surface = tokens.surface || '#FFFFFF';
         const text = tokens.text || '#111521';
+        const border = tokens.border || '#D5DCE6';
+        const fontFa = String(fonts.fa || 'Estedad');
+        const fontEn = String(fonts.en || 'Space Grotesk');
+        const baseSize = Number(fonts.base_size || 16);
+        const lineHeight = Number(fonts.line_height || 1.7);
 
         const selectedRule = selectedNodeId
             ? `.nb-n-${selectedNodeId} { outline: 2px solid #6658E8; outline-offset: 2px; }`
@@ -157,15 +169,17 @@ export function CanvasFrame({
         const bodyHtml =
             serverHtml !== null ? serverHtml : renderFallbackHtml(doc.sections, selectedNodeId, viewport);
 
-        return `<!DOCTYPE html><html dir="${direction}"><head><meta charset="utf-8"><link rel="stylesheet" href="${estedadHref}"><style>:root{--nv-color-surface:${surface};--nv-color-bg:${bg};--nv-color-text:${text};--nv-color-primary:${primary};}body{margin:0;padding:16px;font-family:'Estedad',system-ui,sans-serif;line-height:1.7;background:var(--nv-color-bg);color:var(--nv-color-text);}[class*="nb-n-"]{cursor:pointer;transition:outline-color 120ms ease;}${serverCss}${selectedRule}</style></head><body>${bodyHtml || '<p style="color:#8792A5;text-align:center;">برای شروع یک بلوک را بکشید یا کلیک کنید</p>'}<script>
-document.addEventListener('click',function(e){var el=e.target.closest('[data-node-id], [class*="nb-n-"]');if(!el)return;var id=el.getAttribute('data-node-id');if(!id){var m=el.className.match(/nb-n-([a-zA-Z0-9_-]+)/);if(m)id=m[1];}if(id){window.parent.postMessage({kind:'NOVERA_SELECT_NODE',payload:{nodeId:id}},'*');}});
+        return `<!DOCTYPE html><html dir="${direction}"><head><meta charset="utf-8"><link rel="stylesheet" href="${estedadHref}"><style>:root{--nv-color-surface:${surface};--nv-color-bg:${bg};--nv-color-text:${text};--nv-color-primary:${primary};--nv-color-secondary:${secondary};--nv-color-accent:${accent};--nv-color-border:${border};--nv-font-fa:'${fontFa}';--nv-font-en:'${fontEn}';}body{margin:0;padding:16px;font-family:'${fontFa}','${fontEn}',system-ui,sans-serif;font-size:${baseSize}px;line-height:${lineHeight};background:var(--nv-color-bg);color:var(--nv-color-text);}[class*="nb-n-"]{cursor:pointer;transition:outline-color 120ms ease;}${serverCss}${selectedRule}</style></head><body>${bodyHtml || '<p style="color:#8792A5;text-align:center;">برای شروع یک بلوک را بکشید یا کلیک کنید</p>'}<script>
+function resolveNodeId(target){var el=target.closest('[data-node-id], [class*="nb-n-"]');if(!el)return null;var id=el.getAttribute('data-node-id');if(!id){var m=el.className.match(/nb-n-([a-zA-Z0-9_-]+)/);if(m)id=m[1];}return id;}
+document.addEventListener('click',function(e){var id=resolveNodeId(e.target);if(id){window.parent.postMessage({kind:'NOVERA_SELECT_NODE',payload:{nodeId:id}},'*');}else{window.parent.postMessage({kind:'NOVERA_CANVAS_CLICK',payload:{}},'*');}});
+document.addEventListener('contextmenu',function(e){var id=resolveNodeId(e.target);if(!id)return;e.preventDefault();window.parent.postMessage({kind:'NOVERA_CONTEXT_MENU',payload:{nodeId:id,clientX:e.clientX,clientY:e.clientY}},'*');});
 document.addEventListener('dblclick',function(e){var fieldEl=e.target.closest('[data-inline-field]');var nodeEl=e.target.closest('[data-node-id]');if(fieldEl&&nodeEl){fieldEl.setAttribute('contenteditable','true');fieldEl.focus();var onBlur=function(){fieldEl.removeAttribute('contenteditable');fieldEl.removeEventListener('blur',onBlur);window.parent.postMessage({kind:'NOVERA_INLINE_EDIT',payload:{nodeId:nodeEl.getAttribute('data-node-id'),field:fieldEl.getAttribute('data-inline-field'),value:fieldEl.innerText}},'*');};fieldEl.addEventListener('blur',onBlur);}});
 </script></body></html>`;
     }, [serverHtml, serverCss, doc.sections, selectedNodeId, direction, viewport, tokens]);
 
     return (
         <main
-            className="flex flex-1 justify-center overflow-auto p-6"
+            className="flex flex-1 flex-col items-center gap-3 overflow-auto p-4"
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => {
                 e.preventDefault();
@@ -181,8 +195,11 @@ document.addEventListener('dblclick',function(e){var fieldEl=e.target.closest('[
                 sandbox="allow-scripts"
                 srcDoc={canvasSrcDoc}
                 style={{ inlineSize: VIEWPORT_WIDTHS[viewport] }}
-                className="h-full max-w-full rounded-lg border border-stone-300 bg-white shadow-sm transition-all"
+                className="min-h-0 w-full max-w-full flex-1 rounded-lg border border-stone-300 bg-white shadow-sm transition-all"
             />
+            {onSelectPreset && (
+                <ColumnPresetPicker onSelectPreset={onSelectPreset} />
+            )}
         </main>
     );
 }

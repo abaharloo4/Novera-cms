@@ -1,15 +1,22 @@
-import { Layers, Lock, Plus } from 'lucide-react';
-import type { BlockMetadata, BuilderNode, SlotRegistration } from '../../types';
+import { Layers, Lock } from 'lucide-react';
+import type { BlockMetadata, BuilderNode, EditorMode, SlotRegistration } from '../../types';
 import { ErrorBoundary } from '../ErrorBoundary';
-import { PRO_SHOWCASE_BLOCKS } from './constants';
 import { LayersTree } from './LayersTree';
+import { Tooltip } from './Tooltip';
+import { WidgetIcon } from './WidgetIcon';
+import { CATEGORY_LABELS, PRO_SHOWCASE_BLOCKS, TECHNICAL_BLOCK_TYPES } from './constants';
+import { AccordionSection } from './controls/AccordionSection';
+import type { LayerContextActionId } from './layers/contextMenuUtils';
 
 interface LibraryPanelProps {
     leftTab: 'blocks' | 'layers';
+    editorMode?: EditorMode;
     search: string;
     freeBlocks: BlockMetadata[];
     proBlocks: BlockMetadata[];
     hasPro: boolean;
+    hasNodeClipboard?: boolean;
+    hasStyleClipboard?: boolean;
     sections: BuilderNode[];
     selectedNodeId: string | null;
     sidebarSlots: SlotRegistration[];
@@ -18,14 +25,21 @@ interface LibraryPanelProps {
     onAddBlock: (meta: BlockMetadata) => void;
     onSelectNode: (id: string) => void;
     onReorderNodes: (dragId: string, targetId: string) => void;
+    onLayerContextAction?: (node: BuilderNode, actionId: LayerContextActionId) => void;
+    onRenameNode?: (nodeId: string, label: string) => void;
 }
+
+const FREE_CATEGORY_ORDER = ['layout', 'basic', 'media'] as const;
 
 export function LibraryPanel({
     leftTab,
+    editorMode = 'advanced',
     search,
     freeBlocks,
     proBlocks,
     hasPro,
+    hasNodeClipboard = false,
+    hasStyleClipboard = false,
     sections,
     selectedNodeId,
     sidebarSlots,
@@ -34,29 +48,52 @@ export function LibraryPanel({
     onAddBlock,
     onSelectNode,
     onReorderNodes,
+    onLayerContextAction,
+    onRenameNode,
 }: LibraryPanelProps) {
+    const visibleFreeBlocks =
+        editorMode === 'simple'
+            ? freeBlocks.filter((b) => !TECHNICAL_BLOCK_TYPES.has(b.type))
+            : freeBlocks;
+
+    const groupedFree: Record<string, BlockMetadata[]> = {};
+    for (const block of visibleFreeBlocks) {
+        const cat = block.category || 'basic';
+        if (!groupedFree[cat]) groupedFree[cat] = [];
+        groupedFree[cat].push(block);
+    }
+
+    const orderedCategories = [
+        ...FREE_CATEGORY_ORDER.filter((cat) => (groupedFree[cat]?.length ?? 0) > 0),
+        ...Object.keys(groupedFree).filter((cat) => !FREE_CATEGORY_ORDER.includes(cat as (typeof FREE_CATEGORY_ORDER)[number])),
+    ];
+
     return (
-        <aside className="flex w-64 flex-col border-e border-stone-200 bg-white p-3">
+        <aside className="flex w-72 flex-col border-e border-stone-200 bg-white p-3">
             <div className="mb-3 grid grid-cols-2 gap-1 rounded bg-stone-100 p-1 text-xs">
-                <button
-                    type="button"
-                    onClick={() => onTabChange('blocks')}
-                    className={`cursor-pointer rounded py-1 ${
-                        leftTab === 'blocks' ? 'bg-white font-semibold shadow-xs' : 'text-stone-600'
-                    }`}
-                >
-                    بلوک‌ها
-                </button>
-                <button
-                    type="button"
-                    onClick={() => onTabChange('layers')}
-                    className={`inline-flex cursor-pointer items-center justify-center gap-1 rounded py-1 ${
-                        leftTab === 'layers' ? 'bg-white font-semibold shadow-xs' : 'text-stone-600'
-                    }`}
-                >
-                    <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-                    لایه‌ها
-                </button>
+                <Tooltip label="کتابخانه بلوک‌ها و ویجت‌ها">
+                    <button
+                        type="button"
+                        onClick={() => onTabChange('blocks')}
+                        className={`w-full cursor-pointer rounded py-1 ${
+                            leftTab === 'blocks' ? 'bg-white font-semibold shadow-xs' : 'text-stone-600'
+                        }`}
+                    >
+                        بلوک‌ها
+                    </button>
+                </Tooltip>
+                <Tooltip label="ساختار درختی لایه‌ها و راست‌کلیک">
+                    <button
+                        type="button"
+                        onClick={() => onTabChange('layers')}
+                        className={`inline-flex w-full cursor-pointer items-center justify-center gap-1 rounded py-1 ${
+                            leftTab === 'layers' ? 'bg-white font-semibold shadow-xs' : 'text-stone-600'
+                        }`}
+                    >
+                        <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+                        لایه‌ها
+                    </button>
+                </Tooltip>
             </div>
 
             {leftTab === 'blocks' ? (
@@ -65,63 +102,64 @@ export function LibraryPanel({
                         type="search"
                         value={search}
                         onChange={(e) => onSearchChange(e.target.value)}
-                        placeholder="جست‌وجوی بلوک..."
-                        aria-label="جست‌وجوی بلوک"
-                        className="mb-3 w-full rounded border border-stone-300 px-2.5 py-1.5 text-sm focus:border-[#6658E8] focus:outline-none"
+                        placeholder="جست‌وجوی ویجت..."
+                        aria-label="جست‌وجوی ویجت"
+                        className="mb-2 w-full rounded border border-stone-300 px-2.5 py-1.5 text-sm focus:border-[#6658E8] focus:outline-none"
                     />
-                    <div className="flex-1 space-y-3 overflow-y-auto">
-                        <div className="space-y-1.5">
-                            <div className="text-[11px] font-semibold text-stone-500">بلوک‌های رایگان</div>
-                            {freeBlocks.map((meta) => (
-                                <button
-                                    key={meta.type}
-                                    type="button"
-                                    draggable
-                                    onDragStart={(e) => e.dataTransfer.setData('application/novera-block', meta.type)}
-                                    onClick={() => onAddBlock(meta)}
-                                    className="flex w-full cursor-pointer items-center justify-between rounded border border-[#D5DCE6] px-2.5 py-2 text-start text-sm hover:border-[#6658E8] hover:bg-[#6658E8]/5"
-                                >
-                                    <span>{meta.label}</span>
-                                    <Plus className="h-4 w-4 text-stone-500" aria-hidden="true" />
-                                </button>
-                            ))}
-                        </div>
+                    <div className="flex-1 overflow-y-auto pe-0.5">
+                        {orderedCategories.map((cat) => (
+                            <AccordionSection
+                                key={cat}
+                                title={CATEGORY_LABELS[cat] ?? cat}
+                                defaultOpen={cat !== 'media' || search.trim() !== ''}
+                            >
+                                <div className="grid grid-cols-2 gap-1.5">
+                                    {groupedFree[cat].map((meta) => (
+                                        <Tooltip key={meta.type} label={`افزودن یا کشیدن ${meta.label}`} position="top">
+                                            <button
+                                                type="button"
+                                                draggable
+                                                onDragStart={(e) => e.dataTransfer.setData('application/novera-block', meta.type)}
+                                                onClick={() => onAddBlock(meta)}
+                                                className="flex h-18 w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded border border-[#D5DCE6] bg-white px-1.5 py-2 text-center text-[11px] font-medium text-[#111521] transition-colors hover:border-[#6658E8] hover:bg-[#6658E8]/5 hover:text-[#6658E8]"
+                                            >
+                                                <WidgetIcon type={meta.type} className="h-5 w-5 text-stone-600" />
+                                                <span className="line-clamp-2 leading-tight">{meta.label}</span>
+                                            </button>
+                                        </Tooltip>
+                                    ))}
+                                </div>
+                            </AccordionSection>
+                        ))}
 
-                        <div className="space-y-1.5 border-t border-[#D5DCE6] pt-3">
-                            <div className="flex items-center justify-between text-[11px] font-semibold text-[#6658E8]">
-                                <span>بلوک‌های پرو (Pro)</span>
-                                {!hasPro && <span className="text-amber-700">نیاز به لایسنس</span>}
+                        <AccordionSection title={CATEGORY_LABELS.pro} defaultOpen={hasPro}>
+                            <div className="grid grid-cols-2 gap-1.5">
+                                {hasPro
+                                    ? proBlocks.map((meta) => (
+                                          <Tooltip key={meta.type} label={`افزودن ${meta.label}`} position="top">
+                                              <button
+                                                  type="button"
+                                                  draggable
+                                                  onDragStart={(e) => e.dataTransfer.setData('application/novera-block', meta.type)}
+                                                  onClick={() => onAddBlock(meta)}
+                                                  className="flex h-18 w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded border border-[#6658E8]/35 bg-[#6658E8]/5 px-1.5 py-2 text-center text-[11px] font-medium text-[#111521] hover:border-[#6658E8]"
+                                              >
+                                                  <WidgetIcon type={meta.type} className="h-5 w-5 text-[#6658E8]" />
+                                                  <span className="line-clamp-2 leading-tight">{meta.label}</span>
+                                              </button>
+                                          </Tooltip>
+                                      ))
+                                    : PRO_SHOWCASE_BLOCKS.map((item) => (
+                                          <Tooltip key={item.type} label="این ویجت در نسخه صفحه‌ساز پرو فعال می‌شود" position="top">
+                                              <div className="relative flex h-18 w-full flex-col items-center justify-center gap-1.5 rounded border border-dashed border-stone-300 bg-stone-50 px-1.5 py-2 text-center text-[11px] text-stone-500">
+                                                  <Lock className="absolute end-1 top-1 h-3 w-3 text-amber-700" aria-hidden="true" />
+                                                  <WidgetIcon type={item.type} className="h-5 w-5 text-stone-400" />
+                                                  <span className="line-clamp-2 leading-tight">{item.label}</span>
+                                              </div>
+                                          </Tooltip>
+                                      ))}
                             </div>
-                            {hasPro
-                                ? proBlocks.map((meta) => (
-                                      <button
-                                          key={meta.type}
-                                          type="button"
-                                          draggable
-                                          onDragStart={(e) =>
-                                              e.dataTransfer.setData('application/novera-block', meta.type)
-                                          }
-                                          onClick={() => onAddBlock(meta)}
-                                          className="flex w-full cursor-pointer items-center justify-between rounded border border-[#6658E8]/30 bg-[#6658E8]/5 px-2.5 py-2 text-start text-sm hover:border-[#6658E8]"
-                                      >
-                                          <span>{meta.label}</span>
-                                          <Plus className="h-4 w-4 text-[#6658E8]" aria-hidden="true" />
-                                      </button>
-                                  ))
-                                : PRO_SHOWCASE_BLOCKS.map((item) => (
-                                      <div
-                                          key={item.type}
-                                          title="این بلوک در نسخه صفحه‌ساز پرو فعال می‌شود"
-                                          className="flex w-full items-center justify-between rounded border border-dashed border-stone-300 bg-stone-50 px-2.5 py-2 text-start text-xs text-stone-500"
-                                      >
-                                          <span>{item.label}</span>
-                                          <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">
-                                              <Lock className="h-3 w-3" aria-hidden="true" />
-                                              پرو
-                                          </span>
-                                      </div>
-                                  ))}
-                        </div>
+                        </AccordionSection>
                     </div>
                 </>
             ) : (
@@ -129,8 +167,13 @@ export function LibraryPanel({
                     <LayersTree
                         nodes={sections ?? []}
                         selectedId={selectedNodeId}
+                        showNodeIds={editorMode === 'advanced'}
+                        hasNodeClipboard={hasNodeClipboard}
+                        hasStyleClipboard={hasStyleClipboard}
                         onSelect={onSelectNode}
                         onReorder={onReorderNodes}
+                        onContextAction={onLayerContextAction}
+                        onRenameNode={onRenameNode}
                     />
                 </div>
             )}

@@ -62,12 +62,28 @@ final class BlockRegistry
             icon: 'layout-section',
             schemaVersion: 1,
             isDynamic: false,
-            settingsSchema: ['tag' => ['type' => 'select', 'default' => 'section']],
-            renderer: static fn (array $settings, string $childrenHtml, string $class): string => sprintf(
-                '<section class="nb-section %s">%s</section>',
-                $class,
-                $childrenHtml,
-            ),
+            settingsSchema: [
+                'tag' => [
+                    'type' => 'select',
+                    'section' => 'ساختار بخش',
+                    'default' => 'section',
+                    'options' => [
+                        ['label' => 'Section', 'value' => 'section'],
+                        ['label' => 'Header', 'value' => 'header'],
+                        ['label' => 'Main', 'value' => 'main'],
+                        ['label' => 'Footer', 'value' => 'footer'],
+                        ['label' => 'Article', 'value' => 'article'],
+                        ['label' => 'Div', 'value' => 'div'],
+                    ],
+                ],
+            ],
+            renderer: static function (array $settings, string $childrenHtml, string $class): string {
+                $allowed = ['section', 'header', 'main', 'footer', 'article', 'div'];
+                $rawTag = is_scalar($settings['tag'] ?? null) ? strtolower((string) $settings['tag']) : 'section';
+                $tag = in_array($rawTag, $allowed, true) ? $rawTag : 'section';
+
+                return sprintf('<%s class="nb-section %s">%s</%s>', $tag, $class, $childrenHtml, $tag);
+            },
         ));
 
         $this->register(new BlockDefinition(
@@ -78,9 +94,17 @@ final class BlockRegistry
             schemaVersion: 1,
             isDynamic: false,
             settingsSchema: [
-                'layout' => ['type' => 'select', 'default' => 'flex'],
-                'columns' => ['type' => 'responsive_number', 'default' => 1],
-                'gap' => ['type' => 'number', 'default' => 24],
+                'layout' => [
+                    'type' => 'choose',
+                    'section' => 'چیدمان',
+                    'default' => 'flex',
+                    'options' => [
+                        ['label' => 'Flex', 'value' => 'flex'],
+                        ['label' => 'Grid', 'value' => 'grid'],
+                    ],
+                ],
+                'columns' => ['type' => 'responsive_number', 'section' => 'چیدمان', 'default' => 1, 'condition' => ['layout' => 'grid']],
+                'gap' => ['type' => 'slider', 'section' => 'چیدمان', 'default' => 24, 'min' => 0, 'max' => 96],
             ],
             renderer: static fn (array $settings, string $childrenHtml, string $class): string => sprintf(
                 '<div class="nb-container %s">%s</div>',
@@ -97,8 +121,20 @@ final class BlockRegistry
             schemaVersion: 1,
             isDynamic: false,
             settingsSchema: [
-                'text' => ['type' => 'text', 'default' => 'عنوان جدید'],
-                'level' => ['type' => 'number', 'default' => 2],
+                'text' => ['type' => 'text', 'section' => 'محتوای تیتر', 'default' => 'عنوان جدید'],
+                'level' => [
+                    'type' => 'select',
+                    'section' => 'محتوای تیتر',
+                    'default' => '2',
+                    'options' => [
+                        ['label' => 'H1 (عنوان اصلی)', 'value' => '1'],
+                        ['label' => 'H2', 'value' => '2'],
+                        ['label' => 'H3', 'value' => '3'],
+                        ['label' => 'H4', 'value' => '4'],
+                        ['label' => 'H5', 'value' => '5'],
+                        ['label' => 'H6', 'value' => '6'],
+                    ],
+                ],
             ],
             renderer: static function (array $settings, string $childrenHtml, string $class): string {
                 $level = is_numeric($settings['level'] ?? null) ? max(1, min(6, (int) $settings['level'])) : 2;
@@ -150,16 +186,37 @@ final class BlockRegistry
             schemaVersion: 1,
             isDynamic: false,
             settingsSchema: [
-                'label' => ['type' => 'text', 'default' => 'کلیک کنید'],
-                'url' => ['type' => 'url', 'default' => '#'],
-                'target' => ['type' => 'select', 'default' => '_self'],
+                'label' => ['type' => 'text', 'section' => 'محتوای دکمه', 'default' => 'کلیک کنید'],
+                'url' => ['type' => 'url', 'section' => 'محتوای دکمه', 'default' => '#'],
+                'target' => [
+                    'type' => 'select',
+                    'section' => 'لینک و رفتار',
+                    'default' => '_self',
+                    'options' => [
+                        ['label' => 'همان صفحه', 'value' => '_self'],
+                        ['label' => 'تب جدید', 'value' => '_blank'],
+                    ],
+                ],
+                'variant' => [
+                    'type' => 'choose',
+                    'section' => 'محتوای دکمه',
+                    'default' => 'primary',
+                    'options' => [
+                        ['label' => 'اصلی', 'value' => 'primary'],
+                        ['label' => 'ثانویه', 'value' => 'secondary'],
+                        ['label' => 'حاشیه‌دار', 'value' => 'outline'],
+                        ['label' => 'ساده', 'value' => 'ghost'],
+                    ],
+                ],
             ],
             renderer: static function (array $settings, string $childrenHtml, string $class): string {
                 $label = e(is_scalar($settings['label'] ?? null) ? (string) $settings['label'] : '');
                 $url = e(ContentSanitizer::sanitizeUrl(is_scalar($settings['url'] ?? null) ? (string) $settings['url'] : '#'));
                 $rel = ($settings['target'] ?? '_self') === '_blank' ? ' target="_blank" rel="noopener noreferrer"' : '';
+                $variantRaw = is_scalar($settings['variant'] ?? null) ? strtolower((string) $settings['variant']) : 'primary';
+                $variant = in_array($variantRaw, ['primary', 'secondary', 'outline', 'ghost'], true) ? $variantRaw : 'primary';
 
-                return "<a href=\"{$url}\" class=\"nb-button {$class}\"{$rel}>{$label}</a>";
+                return "<a href=\"{$url}\" class=\"nb-button nb-button-{$variant} {$class}\"{$rel}>{$label}</a>";
             },
         ));
 
@@ -329,5 +386,7 @@ final class BlockRegistry
                 return "<div class=\"nb-form {$class}\" data-form-slug=\"{$slug}\"></div>";
             },
         ));
+
+        ExtendedCoreBlocks::register($this);
     }
 }

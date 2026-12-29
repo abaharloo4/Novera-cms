@@ -10,6 +10,7 @@ use App\Ops\Actions\HealthChecker;
 use App\Ops\Http\Controllers\InstallerController;
 use App\Ops\Http\SecurityHeadersMiddleware;
 use App\PageBuilder\Http\PageBuilderController;
+use App\PageBuilder\Http\TemplateLibraryController;
 use App\Plugins\Registries\ExtensionRegistry;
 use App\Themes\Http\StorefrontController;
 use Illuminate\Http\Request;
@@ -64,6 +65,11 @@ Route::middleware(['web', 'auth', SecurityHeadersMiddleware::class.':builder'])
     ->group(function (): void {
         Route::get('/media', [PageBuilderController::class, 'mediaList'])->name('media.index');
         Route::post('/media', [PageBuilderController::class, 'mediaUpload'])->name('media.store');
+        Route::get('/templates', [TemplateLibraryController::class, 'index'])->name('templates.index');
+        Route::post('/templates', [TemplateLibraryController::class, 'store'])->name('templates.store');
+        Route::post('/templates/import', [TemplateLibraryController::class, 'import'])->name('templates.import');
+        Route::get('/templates/{template}/export', [TemplateLibraryController::class, 'export'])->name('templates.export');
+        Route::delete('/templates/{template}', [TemplateLibraryController::class, 'destroy'])->name('templates.destroy');
         Route::get('/{document}', [PageBuilderController::class, 'edit'])->name('edit');
         Route::get('/{document}/preview', [PageBuilderController::class, 'preview'])->name('preview');
         Route::post('/{document}/draft', [PageBuilderController::class, 'saveDraft'])->name('draft');

@@ -14,6 +14,10 @@ final class DocumentSchemaValidator
 
     public const int MAX_BYTES = 2_097_152;
 
+    public function __construct(
+        private readonly DocumentMigrator $migrator = new DocumentMigrator,
+    ) {}
+
     /**
      * Validate document structure and limits; returns normalized document array.
      *
@@ -27,19 +31,16 @@ final class DocumentSchemaValidator
             throw new InvalidArgumentException('Document JSON exceeds maximum allowed size of 2MB.');
         }
 
-        $version = $document['schema_version'] ?? null;
-        if ($version !== 1) {
-            throw new InvalidArgumentException('Unsupported or missing document schema_version (expected 1).');
-        }
+        $migrated = $this->migrator->migrate($document);
 
-        if (! isset($document['sections']) || ! is_array($document['sections'])) {
+        if (! isset($migrated['sections']) || ! is_array($migrated['sections'])) {
             throw new InvalidArgumentException('Document must contain a sections array.');
         }
 
         $nodeCount = 0;
         $sanitizedSections = [];
 
-        foreach ($document['sections'] as $section) {
+        foreach ($migrated['sections'] as $section) {
             if (! is_array($section)) {
                 throw new InvalidArgumentException('Each section must be an object.');
             }
@@ -49,9 +50,9 @@ final class DocumentSchemaValidator
         }
 
         return [
-            'schema_version' => 1,
-            'type' => is_string($document['type'] ?? null) ? $document['type'] : 'page',
-            'meta' => is_array($document['meta'] ?? null) ? $document['meta'] : [],
+            'schema_version' => DocumentMigrator::CURRENT_VERSION,
+            'type' => is_string($migrated['type'] ?? null) ? $migrated['type'] : 'page',
+            'meta' => is_array($migrated['meta'] ?? null) ? $migrated['meta'] : [],
             'sections' => $sanitizedSections,
         ];
     }
@@ -106,12 +107,43 @@ final class DocumentSchemaValidator
             }
         }
 
+        /** @var array<string, mixed> $rawMeta */
+        $rawMeta = is_array($node['meta'] ?? null) ? $node['meta'] : [];
+        $sanitizedMeta = $rawMeta;
+        if (isset($rawMeta['custom_css_id']) && is_string($rawMeta['custom_css_id'])) {
+            $sanitizedMeta['custom_css_id'] = (string) preg_replace('/[^a-zA-Z0-9_\-]/', '', $rawMeta['custom_css_id']);
+        }
+        if (isset($rawMeta['custom_classes']) && is_string($rawMeta['custom_classes'])) {
+            $tokens = preg_split('/\s+/', trim($rawMeta['custom_classes'])) ?: [];
+            $safeClasses = [];
+            foreach ($tokens as $tok) {
+                if (preg_match('/^[a-zA-Z_][a-zA-Z0-9_\-]*$/', $tok) === 1) {
+                    $safeClasses[] = $tok;
+                }
+            }
+            $sanitizedMeta['custom_classes'] = implode(' ', $safeClasses);
+        }
+
+        /** @var array<string, mixed> $rawVisibility */
+        $rawVisibility = is_array($node['visibility'] ?? null) ? $node['visibility'] : [];
+        $visibility = [
+            'desktop' => array_key_exists('desktop', $rawVisibility) ? (bool) $rawVisibility['desktop'] : true,
+            'tablet' => array_key_exists('tablet', $rawVisibility) ? (bool) $rawVisibility['tablet'] : true,
+            'mobile' => array_key_exists('mobile', $rawVisibility) ? (bool) $rawVisibility['mobile'] : true,
+        ];
+
         return [
             'id' => $id,
             'type' => $type,
             'schema_version' => $nodeSchemaVersion,
+            'label' => is_string($node['label'] ?? null) ? $node['label'] : '',
+            'locked' => (bool) ($node['locked'] ?? false),
+            'hidden' => (bool) ($node['hidden'] ?? false),
             'settings' => $rawSettings,
             'style' => is_array($node['style'] ?? null) ? $node['style'] : [],
+            'visibility' => $visibility,
+            'motion' => is_array($node['motion'] ?? null) ? $node['motion'] : [],
+            'meta' => $sanitizedMeta,
             'bindings' => is_array($node['bindings'] ?? null) ? $node['bindings'] : [],
             'conditions' => is_array($node['conditions'] ?? null) ? $node['conditions'] : [],
             'children' => $children,

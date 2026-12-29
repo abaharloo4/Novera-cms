@@ -14,9 +14,15 @@ final class ProPluginHooks
         private readonly BindingResolver $bindings,
     ) {
         $this->bindings->registerPath('site.name', static fn (array $ctx): string => is_string($ctx['site_name'] ?? null) ? $ctx['site_name'] : 'نوورا CMS');
+        $this->bindings->registerPath('site.url', static fn (array $ctx): string => is_string($ctx['site_url'] ?? null) ? $ctx['site_url'] : '');
         $this->bindings->registerPath('post.title', static fn (array $ctx): string => is_string($ctx['title'] ?? null) ? $ctx['title'] : '');
         $this->bindings->registerPath('post.excerpt', static fn (array $ctx): string => is_string($ctx['excerpt'] ?? null) ? $ctx['excerpt'] : '');
+        $this->bindings->registerPath('post.url', static fn (array $ctx): string => is_string($ctx['post_url'] ?? null) ? $ctx['post_url'] : '');
+        $this->bindings->registerPath('post.date_jalali', static fn (array $ctx): string => is_string($ctx['post_date_jalali'] ?? null) ? $ctx['post_date_jalali'] : '');
+        $this->bindings->registerPath('post.author_name', static fn (array $ctx): string => is_string($ctx['post_author_name'] ?? null) ? $ctx['post_author_name'] : '');
+        $this->bindings->registerPath('archive.title', static fn (array $ctx): string => is_string($ctx['archive_title'] ?? null) ? $ctx['archive_title'] : '');
         $this->bindings->registerPath('user.name', static fn (array $ctx): string => is_string($ctx['user_name'] ?? null) ? $ctx['user_name'] : 'کاربر مهمان');
+        $this->bindings->registerPath('user.email', static fn (array $ctx): string => is_string($ctx['user_email'] ?? null) ? $ctx['user_email'] : '');
     }
 
     /**

@@ -4,24 +4,58 @@ import type { useBuilderStore } from './store/useBuilderStore';
 export type ViewportMode = 'desktop' | 'tablet' | 'mobile';
 export type DirectionMode = 'rtl' | 'ltr';
 export type EditorMode = 'simple' | 'advanced';
-export type StyleStateMode = 'normal' | 'hover';
+export type StyleStateMode = 'normal' | 'hover' | 'active' | 'focus';
+export type InspectorTabMode = 'content' | 'style' | 'advanced';
+
+export interface NodeVisibility {
+    desktop: boolean;
+    tablet: boolean;
+    mobile: boolean;
+}
 
 export interface BuilderNode {
     id: string;
     type: string;
     schema_version?: number;
+    label?: string;
+    locked?: boolean;
+    hidden?: boolean;
     settings: Record<string, unknown>;
     style: Record<string, unknown>;
+    visibility?: NodeVisibility;
+    motion?: Record<string, unknown>;
+    meta?: Record<string, unknown>;
     bindings?: Record<string, unknown>;
     conditions?: Record<string, unknown>;
     children: BuilderNode[];
 }
 
 export interface BuilderDocument {
-    schema_version: 1;
+    schema_version: 1 | 2;
     type: string;
     meta?: Record<string, unknown>;
     sections: BuilderNode[];
+}
+
+export interface FieldOption {
+    label: string;
+    value: string;
+}
+
+export interface SettingFieldSchema {
+    type: string;
+    label?: string;
+    default?: unknown;
+    section?: string;
+    placeholder?: string;
+    options?: Array<FieldOption | string>;
+    condition?: Record<string, unknown>;
+    fields?: Record<string, SettingFieldSchema>;
+    min?: number;
+    max?: number;
+    step?: number;
+    units?: string[];
+    responsive?: boolean;
 }
 
 export interface BlockMetadata {
@@ -31,13 +65,15 @@ export interface BlockMetadata {
     icon: string;
     schema_version: number;
     is_dynamic: boolean;
-    settings_schema: Record<string, { type: string; default?: unknown }>;
+    settings_schema: Record<string, SettingFieldSchema>;
 }
 
 export type BridgeMessage =
     | { kind: 'NOVERA_SYNC_DOC'; payload: { document: BuilderDocument; selectedId: string | null; direction: DirectionMode } }
     | { kind: 'NOVERA_SELECT_NODE'; payload: { nodeId: string | null } }
-    | { kind: 'NOVERA_INLINE_EDIT'; payload: { nodeId: string; field: string; value: string } };
+    | { kind: 'NOVERA_CANVAS_CLICK'; payload: Record<string, never> }
+    | { kind: 'NOVERA_INLINE_EDIT'; payload: { nodeId: string; field: string; value: string } }
+    | { kind: 'NOVERA_CONTEXT_MENU'; payload: { nodeId: string; clientX: number; clientY: number } };
 
 export type PluginSlotName =
     | 'topbar.actions'
