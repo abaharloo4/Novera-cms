@@ -9,7 +9,7 @@ use Novera\BuilderPro\Conditions\DisplayConditionEvaluator;
 final class PopupService
 {
     /** @var list<string> */
-    private const array ALLOWED_TRIGGERS = ['on_load', 'on_scroll', 'exit_intent', 'on_click', 'inactivity'];
+    private const array ALLOWED_TRIGGERS = ['on_load', 'on_scroll', 'on_scroll_to_element', 'exit_intent', 'on_click', 'inactivity'];
 
     public function __construct(
         private readonly DisplayConditionEvaluator $conditions,
@@ -60,14 +60,17 @@ final class PopupService
         /** @var array<string, mixed> $frequency */
         $frequency = is_array($popup['frequency'] ?? null) ? $popup['frequency'] : [];
         $cooldownHours = is_numeric($frequency['cooldown_hours'] ?? null) ? max(0, (int) $frequency['cooldown_hours']) : 0;
+        $positionRaw = is_string($popup['position'] ?? null) ? strtolower($popup['position']) : 'center';
+        $position = in_array($positionRaw, ['center', 'top', 'bottom', 'start', 'end'], true) ? $positionRaw : 'center';
 
         return sprintf(
-            '<div class="nb-popup" role="dialog" aria-modal="true" aria-label="%s" data-nv-popup="%s" data-trigger-type="%s" data-trigger-value="%s" data-cooldown-hours="%d" hidden><div class="nb-popup-body">%s</div></div>',
+            '<div class="nb-popup" role="dialog" aria-modal="true" aria-label="%s" data-nv-popup="%s" data-trigger-type="%s" data-trigger-value="%s" data-cooldown-hours="%d" data-position="%s" data-focus-trap="true" data-close-on-esc="true" hidden><button type="button" class="nb-popup-close" data-nv-popup-close aria-label="بستن">×</button><div class="nb-popup-body">%s</div></div>',
             $title,
             $id,
             $triggerType,
             $triggerValue,
             $cooldownHours,
+            $position,
             $body,
         );
     }

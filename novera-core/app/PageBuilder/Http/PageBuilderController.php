@@ -9,9 +9,12 @@ use App\Media\Actions\MediaManager;
 use App\Media\Models\MediaFile;
 use App\Models\User;
 use App\PageBuilder\Actions\DocumentService;
+use App\PageBuilder\Actions\EditLockService;
+use App\PageBuilder\Actions\PrivatePreviewTokenService;
 use App\PageBuilder\Domain\BlockRegistry;
 use App\PageBuilder\Domain\CompilerService;
 use App\PageBuilder\Domain\DocumentSchemaValidator;
+use App\PageBuilder\Domain\PublishQualityChecker;
 use App\PageBuilder\Models\BuilderDocument;
 use App\PageBuilder\Models\BuilderRevision;
 use App\Plugins\Registries\ExtensionRegistry;
@@ -41,7 +44,7 @@ final class PageBuilderController extends Controller
 
         $payload = $revision !== null
             ? $revision->json_payload
-            : ['schema_version' => 1, 'type' => $document->doc_type, 'sections' => []];
+            : ['schema_version' => 3, 'type' => $document->doc_type, 'sections' => []];
 
         /** @var list<string> $bundles */
         $bundles = [];
@@ -66,6 +69,10 @@ final class PageBuilderController extends Controller
                 'renderUrl' => route('novera.builder.render', $document),
                 'revisionsUrl' => route('novera.builder.revisions.index', $document),
                 'previewUrl' => route('novera.builder.preview', $document),
+                'lockHeartbeatUrl' => route('novera.builder.lock.heartbeat', $document),
+                'lockTakeOverUrl' => route('novera.builder.lock.takeover', $document),
+                'lockReleaseUrl' => route('novera.builder.lock.release', $document),
+                'previewTokenUrl' => route('novera.builder.preview-token', $document),
                 'mediaListUrl' => route('novera.builder.media.index'),
                 'mediaUploadUrl' => route('novera.builder.media.store'),
                 'csrfToken' => csrf_token(),
@@ -83,7 +90,7 @@ final class PageBuilderController extends Controller
 
         $payload = $revision !== null
             ? $revision->json_payload
-            : ['schema_version' => 1, 'type' => $document->doc_type, 'sections' => []];
+            : ['schema_version' => 3, 'type' => $document->doc_type, 'sections' => []];
 
         $compiled = $compiler->compile($payload);
         $page = new PageViewModel(
@@ -179,10 +186,98 @@ final class PageBuilderController extends Controller
             ], 422);
         }
 
+        $activeRev = $document->active_revision_id !== null
+            ? BuilderRevision::query()->find($document->active_revision_id)
+            : null;
+        $quality = app(PublishQualityChecker::class)->check(
+            $activeRev !== null ? $activeRev->json_payload : ['sections' => []],
+        );
+
         return response()->json([
             'status' => 'published',
             'content_hash' => $compiled->content_hash,
+            'quality_warnings' => $quality['warnings'],
         ]);
+    }
+
+    public function lockHeartbeat(Request $request, BuilderDocument $document, EditLockService $locks): JsonResponse
+    {
+        $this->authorizeBuilder($request, 'builder.edit');
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+
+        $result = $locks->heartbeat($document->id, (int) $user->id, $user->name);
+
+        return response()->json($result, $result['acquired'] ? 200 : 423);
+    }
+
+    public function lockTakeOver(Request $request, BuilderDocument $document, EditLockService $locks): JsonResponse
+    {
+        $this->authorizeBuilder($request, 'builder.edit');
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+
+        $result = $locks->takeOver($document->id, (int) $user->id, $user->name);
+
+        return response()->json($result);
+    }
+
+    public function lockRelease(Request $request, BuilderDocument $document, EditLockService $locks): JsonResponse
+    {
+        $this->authorizeBuilder($request, 'builder.edit');
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+
+        $locks->release($document->id, (int) $user->id);
+
+        return response()->json(['status' => 'released']);
+    }
+
+    public function createPreviewToken(Request $request, BuilderDocument $document): JsonResponse
+    {
+        $this->authorizeBuilder($request, 'builder.edit');
+        $service = $this->previewTokenService();
+        $token = $service->generate($document->id, ttlSeconds: 3600);
+
+        return response()->json([
+            'token' => $token,
+            'url' => route('novera.builder.shared-preview', ['document' => $document->id, 'token' => $token]),
+        ]);
+    }
+
+    public function sharedPreview(Request $request, BuilderDocument $document, CompilerService $compiler): View
+    {
+        $token = is_string($request->query('token')) ? $request->query('token') : '';
+        abort_unless($this->previewTokenService()->verify($document->id, $token), 403);
+
+        $revision = $document->active_revision_id !== null
+            ? BuilderRevision::query()->find($document->active_revision_id)
+            : null;
+
+        $payload = $revision !== null
+            ? $revision->json_payload
+            : ['schema_version' => 2, 'type' => $document->doc_type, 'sections' => []];
+
+        $compiled = $compiler->compile($payload);
+        $page = new PageViewModel(
+            title: '[پیش‌نمایش خصوصی] '.$document->title,
+            slug: $document->slug ?? 'preview',
+            locale: $document->locale,
+            direction: $document->locale === 'en' ? 'ltr' : 'rtl',
+            compiledHtml: $compiled['html'],
+            compiledCss: $compiled['css'],
+        );
+
+        return view('novera-default::layouts.app', [
+            'page' => $page,
+        ]);
+    }
+
+    private function previewTokenService(): PrivatePreviewTokenService
+    {
+        $secret = (string) config('app.key', 'novera-preview-fallback-secret');
+
+        return new PrivatePreviewTokenService($secret);
     }
 
     public function render(Request $request, BuilderDocument $document, CompilerService $compiler): JsonResponse

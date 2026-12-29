@@ -14,8 +14,12 @@ interface BootConfig {
     publishUrl?: string;
     renderUrl?: string;
     previewUrl?: string;
+    lockHeartbeatUrl?: string;
+    lockTakeOverUrl?: string;
+    previewTokenUrl?: string;
     mediaListUrl?: string;
     mediaUploadUrl?: string;
+    revisionsUrl?: string;
     csrfToken?: string;
 }
 
@@ -37,14 +41,14 @@ if (rootEl) {
         ? (JSON.parse(rawConfig) as BootConfig)
         : {
               documentTitle: 'صفحه جدید',
-              document: { schema_version: 1, type: 'page', sections: [] },
+              document: { schema_version: 3, type: 'page', sections: [] },
               blocks: [],
           };
 
     useBuilderStore.getState().setDocument(config.document);
 
-    const postJson = async (url: string | undefined, body: Record<string, unknown>) => {
-        if (!url) return;
+    const postJson = async (url: string | undefined, body: Record<string, unknown>): Promise<Record<string, unknown> | undefined> => {
+        if (!url) return undefined;
         const res = await fetch(url, {
             method: 'POST',
             headers: {
@@ -58,6 +62,7 @@ if (rootEl) {
             throw new Error(`HTTP ${res.status}`);
         }
         useBuilderStore.getState().markClean();
+        return (await res.json()) as Record<string, unknown>;
     };
 
     createRoot(rootEl).render(
@@ -68,14 +73,18 @@ if (rootEl) {
                 sdk={sdk}
                 previewUrl={config.previewUrl}
                 renderUrl={config.renderUrl}
+                lockHeartbeatUrl={config.lockHeartbeatUrl}
+                lockTakeOverUrl={config.lockTakeOverUrl}
+                previewTokenUrl={config.previewTokenUrl}
                 mediaListUrl={config.mediaListUrl}
                 mediaUploadUrl={config.mediaUploadUrl}
+                revisionsUrl={config.revisionsUrl}
                 csrfToken={config.csrfToken}
-                onSaveDraft={() =>
+                onSaveDraft={(isAutosave = false) =>
                     postJson(config.draftUrl, {
                         document: useBuilderStore.getState().document,
-                        is_autosave: false,
-                    })
+                        is_autosave: isAutosave,
+                    }).then(() => undefined)
                 }
                 onPublish={() =>
                     postJson(config.publishUrl, {

@@ -99,7 +99,7 @@ it('saves, lists, exports, and safely imports templates via TemplateLibraryServi
     );
 
     expect($saved->id)->toBeGreaterThan(0);
-    expect($saved->schema_version)->toBe(2);
+    expect($saved->schema_version)->toBe(3);
 
     $listed = $service->list(type: 'section', locale: 'fa');
     expect($listed)->toHaveCount(1);
@@ -113,7 +113,7 @@ it('saves, lists, exports, and safely imports templates via TemplateLibraryServi
     $imported = $service->importJson($exportedJson);
     expect($imported->id)->not->toBe($saved->id);
     expect($imported->title)->toBe('هیرو صفحه فرود');
-    expect($imported->schema_version)->toBe(2);
+    expect($imported->schema_version)->toBe(3);
     expect($imported->json_payload['sections'][0]['children'][0]['settings']['text'])->toBe('قالب آماده');
 
     expect(fn () => $service->importJson('{bad-json'))->toThrow(InvalidArgumentException::class);

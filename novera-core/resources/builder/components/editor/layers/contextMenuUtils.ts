@@ -7,6 +7,8 @@ export type LayerContextActionId =
     | 'paste'
     | 'copy_style'
     | 'paste_style'
+    | 'reset_style'
+    | 'save_as_template'
     | 'toggle_lock'
     | 'toggle_hidden'
     | 'delete';
@@ -48,6 +50,16 @@ export function buildLayerContextActions(state: LayerContextState): LayerContext
             label: 'پیست استایل',
             shortcut: 'Ctrl+Shift+V',
             disabled: !state.hasStyleClipboard || state.isLocked,
+        },
+        {
+            id: 'reset_style',
+            label: 'بازنشانی استایل',
+            disabled: state.isLocked,
+        },
+        {
+            id: 'save_as_template',
+            label: 'ذخیره به‌عنوان قالب',
+            dividerBefore: true,
         },
         {
             id: 'toggle_lock',

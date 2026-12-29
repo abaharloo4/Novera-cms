@@ -104,6 +104,15 @@ final class TemplateAssignmentResolver
         if ($cond === 'front_page') {
             return ($context['is_front_page'] ?? false) === true ? 40 : null;
         }
+        if ($cond === 'is_archive') {
+            return ($context['is_archive'] ?? false) === true ? 30 : null;
+        }
+        if ($cond === 'is_search') {
+            return ($context['is_search'] ?? false) === true ? 45 : null;
+        }
+        if ($cond === 'is_404') {
+            return ($context['is_404'] ?? false) === true ? 45 : null;
+        }
 
         if (str_starts_with($cond, 'post_type:')) {
             $expected = substr($cond, 10);
@@ -111,10 +120,25 @@ final class TemplateAssignmentResolver
             return ($context['post_type'] ?? null) === $expected ? 50 : null;
         }
 
+        if (str_starts_with($cond, 'date:')) {
+            $expected = substr($cond, 5);
+            $dateVal = is_scalar($context['date'] ?? null) ? (string) $context['date'] : '';
+
+            return ($dateVal !== '' && str_starts_with($dateVal, $expected)) ? 55 : null;
+        }
+
         if (str_starts_with($cond, 'taxonomy:')) {
             $expected = substr($cond, 9);
 
             return ($context['taxonomy'] ?? null) === $expected ? 60 : null;
+        }
+
+        if (str_starts_with($cond, 'author:')) {
+            $expected = substr($cond, 7);
+            $authorId = is_scalar($context['author_id'] ?? null) ? (string) $context['author_id'] : '';
+            $authorSlug = is_scalar($context['author_slug'] ?? null) ? (string) $context['author_slug'] : '';
+
+            return ($authorId === $expected || $authorSlug === $expected) ? 65 : null;
         }
 
         if (str_starts_with($cond, 'term:')) {

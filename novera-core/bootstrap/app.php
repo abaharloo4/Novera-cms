@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\ApiAbilityPermissionMiddleware;
+use App\Http\Middleware\EmergencyModeMiddleware;
 use App\Http\Middleware\IdempotencyMiddleware;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -16,6 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->redirectGuestsTo(static fn (): string => route('filament.admin.auth.login'));
+        $middleware->prependToGroup('api', EmergencyModeMiddleware::class);
         $middleware->alias([
             'api.ability' => ApiAbilityPermissionMiddleware::class,
             'api.idempotency' => IdempotencyMiddleware::class,

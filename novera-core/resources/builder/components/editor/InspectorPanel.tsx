@@ -26,7 +26,7 @@ import { BLOCK_TYPE_LABELS, VIEWPORT_LABELS } from './constants';
 import { AccordionSection } from './controls/AccordionSection';
 import { ColorTokenControl } from './controls/ColorTokenControl';
 import { ControlRenderer } from './controls/ControlRenderer';
-import { getEditorModeCapabilities, groupFieldsBySection } from './controls/controlUtils';
+import { getEditorModeCapabilities, groupFieldsByTabAndSection } from './controls/controlUtils';
 import { DimensionsControl } from './controls/DimensionsControl';
 
 interface InspectorPanelProps {
@@ -112,7 +112,9 @@ export function InspectorPanel({
               { id: 'style', label: 'ظاهر ساده' },
           ];
 
-    const groupedSettings = selectedMeta ? groupFieldsBySection(selectedMeta.settings_schema) : {};
+    const widgetControls = selectedMeta?.controls ?? selectedMeta?.settings_schema ?? {};
+    const groupedContentSettings = selectedMeta ? groupFieldsByTabAndSection(widgetControls, 'content') : {};
+    const groupedStyleControls = selectedMeta ? groupFieldsByTabAndSection(widgetControls, 'style') : {};
 
     return (
         <aside className="flex w-80 flex-col border-s border-stone-200 bg-white">
@@ -198,7 +200,7 @@ export function InspectorPanel({
                     <p className="py-4 text-xs text-stone-500">یک بلوک را روی بوم یا از تب لایه‌ها انتخاب کنید.</p>
                 ) : activeTab === 'content' ? (
                     <div>
-                        {Object.entries(groupedSettings).map(([sectionName, entries]) => (
+                        {Object.entries(groupedContentSettings).map(([sectionName, entries]) => (
                             <AccordionSection key={sectionName} title={sectionName} defaultOpen>
                                 {entries.map(([key, schema]) => (
                                     <ControlRenderer
@@ -206,6 +208,7 @@ export function InspectorPanel({
                                         fieldKey={key}
                                         schema={schema}
                                         settings={selectedNode.settings ?? {}}
+                                        siteTokens={siteTokens}
                                         onChange={(k, v) => onUpdateSetting(selectedNode.id, k, v)}
                                         onOpenMedia={onOpenMedia}
                                     />
@@ -261,6 +264,22 @@ export function InspectorPanel({
                                 </div>
                             )}
                         </div>
+
+                        {Object.entries(groupedStyleControls).map(([sectionName, entries]) => (
+                            <AccordionSection key={`widget-style-${sectionName}`} title={sectionName} defaultOpen>
+                                {entries.map(([key, schema]) => (
+                                    <ControlRenderer
+                                        key={key}
+                                        fieldKey={key}
+                                        schema={schema}
+                                        settings={selectedNode.settings ?? {}}
+                                        siteTokens={siteTokens}
+                                        onChange={(k, v) => onUpdateSetting(selectedNode.id, k, v)}
+                                        onOpenMedia={onOpenMedia}
+                                    />
+                                ))}
+                            </AccordionSection>
+                        ))}
 
                         <AccordionSection title="رنگ و پس‌زمینه" defaultOpen>
                             <ColorTokenControl

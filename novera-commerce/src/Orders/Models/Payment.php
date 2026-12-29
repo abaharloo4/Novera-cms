@@ -15,11 +15,14 @@ final class Payment extends Model
     protected $fillable = [
         'order_id',
         'gateway',
+        'gateway_ref',
         'authority',
-        'ref_id',
-        'amount_rial',
+        'tracking_code',
         'status',
-        'meta',
+        'amount_rial',
+        'receipt_path',
+        'idempotency_key',
+        'meta_json',
         'verified_at',
     ];
 
@@ -27,7 +30,7 @@ final class Payment extends Model
     protected $casts = [
         'order_id' => 'integer',
         'amount_rial' => 'integer',
-        'meta' => 'array',
+        'meta_json' => 'array',
         'verified_at' => 'datetime',
     ];
 

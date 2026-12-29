@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'حساب کاربری — نوورا CMS')</title>
-    <link rel="stylesheet" href="{{ asset('fonts/estedad/index.css') }}">
+    <link rel="stylesheet" href="{{ asset('fonts/post/index.css') }}">
     <link rel="stylesheet" href="{{ asset('fonts/space-grotesk/index.css') }}">
     <link rel="stylesheet" href="{{ asset('fonts/ibm-plex-mono/index.css') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])

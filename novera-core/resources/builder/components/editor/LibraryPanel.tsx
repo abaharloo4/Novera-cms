@@ -1,4 +1,5 @@
-import { Layers, Lock } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Layers, Lock, Star } from 'lucide-react';
 import type { BlockMetadata, BuilderNode, EditorMode, SlotRegistration } from '../../types';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { LayersTree } from './LayersTree';
@@ -30,6 +31,18 @@ interface LibraryPanelProps {
 }
 
 const FREE_CATEGORY_ORDER = ['layout', 'basic', 'media'] as const;
+const FAVORITES_STORAGE_KEY = 'novera.builder.favorite_widgets';
+
+function loadFavoriteWidgets(): string[] {
+    if (typeof window === 'undefined') return [];
+    try {
+        const raw = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
+        const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+        return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : [];
+    } catch {
+        return [];
+    }
+}
 
 export function LibraryPanel({
     leftTab,
@@ -51,10 +64,26 @@ export function LibraryPanel({
     onLayerContextAction,
     onRenameNode,
 }: LibraryPanelProps) {
-    const visibleFreeBlocks =
-        editorMode === 'simple'
-            ? freeBlocks.filter((b) => !TECHNICAL_BLOCK_TYPES.has(b.type))
-            : freeBlocks;
+    const [favorites, setFavorites] = useState<string[]>(() => loadFavoriteWidgets());
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        try {
+            window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(favorites));
+        } catch {
+            // Ignore storage quota errors
+        }
+    }, [favorites]);
+
+    const toggleFavorite = (type: string) => {
+        setFavorites((prev) => (prev.includes(type) ? prev.filter((item) => item !== type) : [...prev, type]));
+    };
+
+    const visibleFreeBlocks = freeBlocks
+        .filter((b) => b.type !== 'section')
+        .filter((b) => (editorMode === 'simple' ? !TECHNICAL_BLOCK_TYPES.has(b.type) : true));
+
+    const favoriteBlocks = visibleFreeBlocks.filter((b) => favorites.includes(b.type));
 
     const groupedFree: Record<string, BlockMetadata[]> = {};
     for (const block of visibleFreeBlocks) {
@@ -107,6 +136,36 @@ export function LibraryPanel({
                         className="mb-2 w-full rounded border border-stone-300 px-2.5 py-1.5 text-sm focus:border-[#6658E8] focus:outline-none"
                     />
                     <div className="flex-1 overflow-y-auto pe-0.5">
+                        {favoriteBlocks.length > 0 && (
+                            <AccordionSection title="علاقه‌مندی‌ها" defaultOpen>
+                                <div className="grid grid-cols-2 gap-1.5">
+                                    {favoriteBlocks.map((meta) => (
+                                        <div key={`fav-${meta.type}`} className="relative">
+                                            <Tooltip label={`افزودن یا کشیدن ${meta.label}`} position="top">
+                                                <button
+                                                    type="button"
+                                                    draggable
+                                                    onDragStart={(e) => e.dataTransfer.setData('application/novera-block', meta.type)}
+                                                    onClick={() => onAddBlock(meta)}
+                                                    className="flex h-18 w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded border border-amber-300 bg-amber-50/40 px-1.5 py-2 text-center text-[11px] font-medium text-[#111521] transition-colors hover:border-[#6658E8]"
+                                                >
+                                                    <WidgetIcon type={meta.type} className="h-5 w-5 text-amber-600" />
+                                                    <span className="line-clamp-2 leading-tight">{meta.label}</span>
+                                                </button>
+                                            </Tooltip>
+                                            <button
+                                                type="button"
+                                                aria-label={`حذف ${meta.label} از علاقه‌مندی‌ها`}
+                                                onClick={() => toggleFavorite(meta.type)}
+                                                className="absolute start-1 top-1 cursor-pointer rounded p-0.5 text-amber-500 hover:bg-white"
+                                            >
+                                                <Star className="h-3 w-3 fill-amber-400" aria-hidden="true" />
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            </AccordionSection>
+                        )}
                         {orderedCategories.map((cat) => (
                             <AccordionSection
                                 key={cat}
@@ -114,20 +173,36 @@ export function LibraryPanel({
                                 defaultOpen={cat !== 'media' || search.trim() !== ''}
                             >
                                 <div className="grid grid-cols-2 gap-1.5">
-                                    {groupedFree[cat].map((meta) => (
-                                        <Tooltip key={meta.type} label={`افزودن یا کشیدن ${meta.label}`} position="top">
-                                            <button
-                                                type="button"
-                                                draggable
-                                                onDragStart={(e) => e.dataTransfer.setData('application/novera-block', meta.type)}
-                                                onClick={() => onAddBlock(meta)}
-                                                className="flex h-18 w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded border border-[#D5DCE6] bg-white px-1.5 py-2 text-center text-[11px] font-medium text-[#111521] transition-colors hover:border-[#6658E8] hover:bg-[#6658E8]/5 hover:text-[#6658E8]"
-                                            >
-                                                <WidgetIcon type={meta.type} className="h-5 w-5 text-stone-600" />
-                                                <span className="line-clamp-2 leading-tight">{meta.label}</span>
-                                            </button>
-                                        </Tooltip>
-                                    ))}
+                                    {groupedFree[cat].map((meta) => {
+                                        const isFav = favorites.includes(meta.type);
+                                        return (
+                                            <div key={meta.type} className="group relative">
+                                                <Tooltip label={`افزودن یا کشیدن ${meta.label}`} position="top">
+                                                    <button
+                                                        type="button"
+                                                        draggable
+                                                        onDragStart={(e) => e.dataTransfer.setData('application/novera-block', meta.type)}
+                                                        onClick={() => onAddBlock(meta)}
+                                                        className="flex h-18 w-full cursor-pointer flex-col items-center justify-center gap-1.5 rounded border border-[#D5DCE6] bg-white px-1.5 py-2 text-center text-[11px] font-medium text-[#111521] transition-colors hover:border-[#6658E8] hover:bg-[#6658E8]/5 hover:text-[#6658E8]"
+                                                    >
+                                                        <WidgetIcon type={meta.type} className="h-5 w-5 text-stone-600" />
+                                                        <span className="line-clamp-2 leading-tight">{meta.label}</span>
+                                                    </button>
+                                                </Tooltip>
+                                                <button
+                                                    type="button"
+                                                    aria-label={isFav ? `حذف ${meta.label} از علاقه‌مندی‌ها` : `افزودن ${meta.label} به علاقه‌مندی‌ها`}
+                                                    aria-pressed={isFav}
+                                                    onClick={() => toggleFavorite(meta.type)}
+                                                    className={`absolute start-1 top-1 cursor-pointer rounded p-0.5 transition-opacity hover:bg-stone-100 ${
+                                                        isFav ? 'text-amber-500 opacity-100' : 'text-stone-400 opacity-0 group-hover:opacity-100 focus:opacity-100'
+                                                    }`}
+                                                >
+                                                    <Star className={`h-3 w-3 ${isFav ? 'fill-amber-400' : ''}`} aria-hidden="true" />
+                                                </button>
+                                            </div>
+                                        );
+                                    })}
                                 </div>
                             </AccordionSection>
                         ))}

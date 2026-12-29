@@ -5,9 +5,11 @@ import type { BlockMetadata, BridgeMessage, BuilderNode, NoveraBuilderSDK } from
 import { MediaPickerModal } from './MediaPickerModal';
 import { CanvasFrame } from './editor/CanvasFrame';
 import { FinderModal } from './editor/FinderModal';
+import { HistoryDrawer } from './editor/HistoryDrawer';
 import { InspectorPanel } from './editor/InspectorPanel';
 import { LibraryPanel } from './editor/LibraryPanel';
 import { SiteSettingsDrawer } from './editor/SiteSettingsDrawer';
+import { TemplateLibraryModal } from './editor/TemplateLibraryModal';
 import { Topbar } from './editor/Topbar';
 import { buildSectionFromPreset } from './editor/presets/presetUtils';
 import { LayerContextMenu } from './editor/layers/LayerContextMenu';
@@ -19,11 +21,15 @@ interface EditorAppProps {
     sdk: NoveraBuilderSDK;
     previewUrl?: string;
     renderUrl?: string;
+    lockHeartbeatUrl?: string;
+    lockTakeOverUrl?: string;
+    previewTokenUrl?: string;
     mediaListUrl?: string;
     mediaUploadUrl?: string;
+    revisionsUrl?: string;
     csrfToken?: string;
     onSaveDraft?: (isAutosave?: boolean) => Promise<void>;
-    onPublish?: () => Promise<void>;
+    onPublish?: () => Promise<Record<string, unknown> | undefined>;
 }
 
 export function EditorApp({
@@ -32,8 +38,12 @@ export function EditorApp({
     sdk,
     previewUrl,
     renderUrl,
+    lockHeartbeatUrl,
+    lockTakeOverUrl,
+    previewTokenUrl,
     mediaListUrl,
     mediaUploadUrl,
+    revisionsUrl,
     csrfToken,
     onSaveDraft,
     onPublish,
@@ -54,12 +64,14 @@ export function EditorApp({
         setViewport,
         setStyleState,
         setEditorMode,
+        setDocument,
         addChildNode,
         duplicateNode,
         copyNode,
         pasteNode,
         copyStyle,
         pasteStyle,
+        resetNodeStyle,
         renameNode,
         toggleNodeLock,
         toggleNodeVisibility,
@@ -81,12 +93,46 @@ export function EditorApp({
     const [search, setSearch] = useState('');
     const [leftTab, setLeftTab] = useState<'blocks' | 'layers'>('blocks');
     const [statusMessage, setStatusMessage] = useState<string | null>(null);
+    const [qualityWarnings, setQualityWarnings] = useState<Array<{ node_id: string; code: string; message: string }>>([]);
+    const [lockConflictHolder, setLockConflictHolder] = useState<string | null>(null);
     const [tokensOpen, setTokensOpen] = useState(false);
+    const [templatesOpen, setTemplatesOpen] = useState(false);
+    const [historyOpen, setHistoryOpen] = useState(false);
+    const [customViewportWidth, setCustomViewportWidth] = useState<number | null>(null);
     const [finderOpen, setFinderOpen] = useState(false);
     const [canvasMenu, setCanvasMenu] = useState<{ nodeId: string; x: number; y: number } | null>(null);
     const [renameModal, setRenameModal] = useState<{ nodeId: string; value: string } | null>(null);
     const [mediaTargetKey, setMediaTargetKey] = useState<string | null>(null);
+    const [recoverableDoc, setRecoverableDoc] = useState<typeof doc | null>(null);
     const iframeRef = useRef<HTMLIFrameElement | null>(null);
+    const recoveryKey = `novera.builder.recovery.${documentTitle}`;
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        try {
+            const raw = window.localStorage.getItem(recoveryKey);
+            if (!raw) return;
+            const parsed = JSON.parse(raw) as { document?: typeof doc };
+            if (parsed?.document && Array.isArray(parsed.document.sections)) {
+                setRecoverableDoc(parsed.document);
+            }
+        } catch {
+            // Ignore malformed local recovery data
+        }
+    }, [recoveryKey]);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        try {
+            if (isDirty) {
+                window.localStorage.setItem(recoveryKey, JSON.stringify({ savedAt: Date.now(), document: doc }));
+            } else {
+                window.localStorage.removeItem(recoveryKey);
+            }
+        } catch {
+            // Ignore storage quota errors
+        }
+    }, [isDirty, doc, recoveryKey]);
 
     const allBlocks = useMemo(() => {
         const map = new Map<string, BlockMetadata>();
@@ -94,6 +140,60 @@ export function EditorApp({
         for (const b of sdk.getExtraBlocks()) map.set(b.type, b);
         return Array.from(map.values());
     }, [blocks, sdk, doc]);
+
+    useEffect(() => {
+        if (!lockHeartbeatUrl) return;
+        const pingLock = async () => {
+            try {
+                const res = await fetch(lockHeartbeatUrl, {
+                    method: 'POST',
+                    headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken ?? '' },
+                });
+                if (res.status === 423) {
+                    const data = (await res.json()) as { holder?: { user_name?: string } };
+                    setLockConflictHolder(data.holder?.user_name ?? 'کاربر دیگر');
+                } else if (res.ok) {
+                    setLockConflictHolder(null);
+                }
+            } catch {
+                // Keep editor usable on transient network drop
+            }
+        };
+        void pingLock();
+        const interval = window.setInterval(() => void pingLock(), 30000);
+        return () => window.clearInterval(interval);
+    }, [lockHeartbeatUrl, csrfToken]);
+
+    const handleTakeOverLock = async () => {
+        if (!lockTakeOverUrl) return;
+        const res = await fetch(lockTakeOverUrl, {
+            method: 'POST',
+            headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken ?? '' },
+        });
+        if (res.ok) {
+            setLockConflictHolder(null);
+            setStatusMessage('قفل ویرایش با موفقیت به شما منتقل شد');
+            window.setTimeout(() => setStatusMessage(null), 2500);
+        }
+    };
+
+    const handlePublishWithQuality = async () => {
+        if (!onPublish) return;
+        try {
+            setStatusMessage('در حال انتشار...');
+            const data = await onPublish();
+            const warnings = Array.isArray(data?.quality_warnings)
+                ? (data.quality_warnings as Array<{ node_id: string; code: string; message: string }>)
+                : [];
+            setQualityWarnings(warnings);
+            setStatusMessage(warnings.length > 0 ? `منتشر شد (${warnings.length} هشدار کیفیت)` : 'منتشر شد');
+            window.setTimeout(() => setStatusMessage(null), 3500);
+        } catch (err) {
+            setStatusMessage(`خطا: ${err instanceof Error ? err.message : 'نامشخص'}`);
+        }
+    };
+
+    void previewTokenUrl;
 
     const runAction = async (action: (() => Promise<void>) | undefined, successText: string) => {
         if (!action) return;
@@ -158,7 +258,11 @@ export function EditorApp({
 
     const tokens = (doc.meta?.tokens as Record<string, string> | undefined) ?? {};
     const siteFonts = (doc.meta?.fonts as Record<string, string | number> | undefined) ?? {};
+    const siteTypography = (doc.meta?.typography as Record<string, string> | undefined) ?? {};
+    const siteButtons = (doc.meta?.buttons as Record<string, number> | undefined) ?? {};
     const siteLayout = (doc.meta?.layout as Record<string, number> | undefined) ?? {};
+    const siteBreakpoints = (doc.meta?.breakpoints as Record<string, number> | undefined) ?? {};
+    const pageSettings = (doc.meta?.page_settings as Record<string, unknown> | undefined) ?? {};
 
     const handleAddBlock = (meta: BlockMetadata) => {
         const defaults: Record<string, unknown> = {};
@@ -207,7 +311,7 @@ export function EditorApp({
                 target?.tagName === 'SELECT' ||
                 target?.isContentEditable;
 
-            if (mod && e.key.toLowerCase() === 'k') {
+            if (mod && (e.key.toLowerCase() === 'k' || e.key.toLowerCase() === 'e')) {
                 e.preventDefault();
                 setFinderOpen((open) => !open);
                 return;
@@ -215,6 +319,22 @@ export function EditorApp({
             if (mod && e.key.toLowerCase() === 's') {
                 e.preventDefault();
                 void runAction(() => onSaveDraft?.(false) ?? Promise.resolve(), 'پیش‌نویس ذخیره شد');
+                return;
+            }
+            if (mod && e.key.toLowerCase() === 'i') {
+                e.preventDefault();
+                setLeftTab((prev) => (prev === 'layers' ? 'blocks' : 'layers'));
+                return;
+            }
+            if (mod && e.shiftKey && e.key.toLowerCase() === 'm') {
+                e.preventDefault();
+                setCustomViewportWidth(null);
+                setViewport(viewport === 'desktop' ? 'tablet' : viewport === 'tablet' ? 'mobile' : 'desktop');
+                return;
+            }
+            if (mod && e.key.toLowerCase() === 'p' && previewUrl) {
+                e.preventDefault();
+                window.open(previewUrl, '_blank', 'noopener,noreferrer');
                 return;
             }
             if (typing) return;
@@ -251,7 +371,7 @@ export function EditorApp({
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
-    }, [selectedNodeId, selectedNode, doc.sections, undo, redo, duplicateNode, copyStyle, pasteStyle, copyNode, pasteNode, removeNode, onSaveDraft]);
+    }, [selectedNodeId, selectedNode, doc.sections, viewport, previewUrl, undo, redo, duplicateNode, copyStyle, pasteStyle, copyNode, pasteNode, removeNode, setViewport, onSaveDraft]);
 
     const handleLayerContextAction = (node: BuilderNode, actionId: LayerContextActionId) => {
         switch (actionId) {
@@ -278,6 +398,12 @@ export function EditorApp({
                 break;
             case 'paste_style':
                 pasteStyle(node.id);
+                break;
+            case 'reset_style':
+                resetNodeStyle(node.id);
+                break;
+            case 'save_as_template':
+                setTemplatesOpen(true);
                 break;
             case 'toggle_lock':
                 toggleNodeLock(node.id);
@@ -307,6 +433,7 @@ export function EditorApp({
                 canUndo={undoStack.length > 0}
                 canRedo={redoStack.length > 0}
                 viewport={viewport}
+                customViewportWidth={customViewportWidth}
                 editorMode={editorMode}
                 statusMessage={statusMessage}
                 previewUrl={previewUrl}
@@ -314,12 +441,82 @@ export function EditorApp({
                 onUndo={undo}
                 onRedo={redo}
                 onViewportChange={setViewport}
+                onCustomViewportWidthChange={setCustomViewportWidth}
                 onToggleMode={() => setEditorMode(editorMode === 'simple' ? 'advanced' : 'simple')}
                 onOpenFinder={() => setFinderOpen(true)}
+                onOpenHistory={() => setHistoryOpen(true)}
+                onOpenTemplates={() => setTemplatesOpen(true)}
                 onOpenTokens={() => setTokensOpen(true)}
                 onSaveDraft={() => void runAction(() => onSaveDraft?.(false) ?? Promise.resolve(), 'پیش‌نویس ذخیره شد')}
-                onPublish={() => void runAction(onPublish, 'منتشر شد')}
+                onPublish={() => void handlePublishWithQuality()}
             />
+
+            {recoverableDoc && (
+                <div className="flex items-center justify-between border-b border-indigo-200 bg-indigo-50 px-4 py-2 text-xs text-indigo-900">
+                    <span>یک پیش‌نویس ذخیره‌نشده روی این مرورگر پیدا شد. می‌خواهید بازیابی شود؟</span>
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setDocument(recoverableDoc);
+                                setRecoverableDoc(null);
+                                setStatusMessage('پیش‌نویس محلی بازیابی شد');
+                                window.setTimeout(() => setStatusMessage(null), 2500);
+                            }}
+                            className="cursor-pointer rounded bg-[#6658E8] px-3 py-1 font-medium text-white hover:bg-[#5345D6]"
+                        >
+                            بازیابی
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setRecoverableDoc(null);
+                                try {
+                                    window.localStorage.removeItem(recoveryKey);
+                                } catch {
+                                    // ignore
+                                }
+                            }}
+                            className="cursor-pointer rounded border border-indigo-300 px-3 py-1 hover:bg-indigo-100"
+                        >
+                            نادیده‌گرفتن
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            {lockConflictHolder && (
+                <div className="flex items-center justify-between border-b border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-900">
+                    <span>این صفحه هم‌زمان توسط «{lockConflictHolder}» در حال ویرایش است.</span>
+                    <button
+                        type="button"
+                        onClick={() => void handleTakeOverLock()}
+                        className="cursor-pointer rounded bg-amber-600 px-3 py-1 font-medium text-white hover:bg-amber-700"
+                    >
+                        گرفتن قفل ویرایش
+                    </button>
+                </div>
+            )}
+
+            {qualityWarnings.length > 0 && (
+                <div className="flex items-center justify-between border-b border-sky-200 bg-sky-50 px-4 py-2 text-xs text-sky-900">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <strong className="font-semibold">هشدارهای کیفیت انتشار:</strong>
+                        {qualityWarnings.map((w, idx) => (
+                            <span key={`${w.node_id}-${idx}`} className="rounded bg-white px-2 py-0.5 border border-sky-200">
+                                {w.message}
+                            </span>
+                        ))}
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setQualityWarnings([])}
+                        className="cursor-pointer rounded px-2 py-0.5 hover:bg-sky-100"
+                    >
+                        بستن
+                    </button>
+                </div>
+            )}
 
             <div className="flex min-h-0 flex-1">
                 <LibraryPanel
@@ -349,6 +546,7 @@ export function EditorApp({
                     selectedNodeId={selectedNodeId}
                     direction={direction}
                     viewport={viewport}
+                    customWidth={customViewportWidth}
                     tokens={tokens}
                     fonts={siteFonts}
                     renderUrl={renderUrl}
@@ -489,11 +687,43 @@ export function EditorApp({
                 open={tokensOpen}
                 tokens={tokens}
                 fonts={siteFonts}
+                typography={siteTypography}
+                buttons={siteButtons}
                 layout={siteLayout}
+                breakpoints={siteBreakpoints}
+                pageSettings={pageSettings}
                 onUpdateTokens={(next) => updateDocumentMeta('tokens', next)}
                 onUpdateFonts={(next) => updateDocumentMeta('fonts', next)}
+                onUpdateTypography={(next) => updateDocumentMeta('typography', next)}
+                onUpdateButtons={(next) => updateDocumentMeta('buttons', next)}
                 onUpdateLayout={(next) => updateDocumentMeta('layout', next)}
+                onUpdateBreakpoints={(next) => updateDocumentMeta('breakpoints', next)}
+                onUpdatePageSettings={(next) => updateDocumentMeta('page_settings', next)}
                 onClose={() => setTokensOpen(false)}
+            />
+
+            <HistoryDrawer
+                open={historyOpen}
+                revisionsUrl={revisionsUrl}
+                csrfToken={csrfToken}
+                onRestore={(restoredDoc, version) => {
+                    setDocument(restoredDoc);
+                    setStatusMessage(`نسخه ${version} بازیابی شد`);
+                    window.setTimeout(() => setStatusMessage(null), 2500);
+                }}
+                onClose={() => setHistoryOpen(false)}
+            />
+
+            <TemplateLibraryModal
+                open={templatesOpen}
+                csrfToken={csrfToken}
+                currentDocument={doc}
+                onInsertTemplate={(tplDoc) => {
+                    for (const section of tplDoc.sections ?? []) {
+                        addChildNode(null, structuredClone(section));
+                    }
+                }}
+                onClose={() => setTemplatesOpen(false)}
             />
         </div>
     );

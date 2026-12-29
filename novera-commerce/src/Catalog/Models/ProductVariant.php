@@ -19,8 +19,10 @@ final class ProductVariant extends Model
         'sku',
         'title',
         'price_rial',
+        'compare_at_price_rial',
         'stock_quantity',
-        'attributes',
+        'reserved_quantity',
+        'attributes_json',
         'is_active',
     ];
 
@@ -28,8 +30,10 @@ final class ProductVariant extends Model
     protected $casts = [
         'product_id' => 'integer',
         'price_rial' => 'integer',
+        'compare_at_price_rial' => 'integer',
         'stock_quantity' => 'integer',
-        'attributes' => 'array',
+        'reserved_quantity' => 'integer',
+        'attributes_json' => 'array',
         'is_active' => 'boolean',
     ];
 

@@ -69,9 +69,42 @@ final class DisplayConditionEvaluator
             'role' => is_array($context['roles'] ?? null) && in_array($expected, $context['roles'], true),
             'locale' => ($context['locale'] ?? 'fa') === $expected,
             'utm_source' => ($context['utm_source'] ?? null) === $expected,
+            'url_param' => $this->evaluateUrlParam($rule, $context),
+            'dynamic' => $this->evaluateDynamic($rule, $context),
             'date_between' => $this->evaluateDateRange($rule, $context),
             default => false,
         };
+    }
+
+    /**
+     * @param  array<string, mixed>  $rule
+     * @param  array<string, mixed>  $context
+     */
+    private function evaluateUrlParam(array $rule, array $context): bool
+    {
+        $allowed = ['q', 'sort', 'category', 'tag', 'ref', 'utm_source', 'utm_campaign'];
+        $key = is_string($rule['key'] ?? null) ? $rule['key'] : '';
+        if (! in_array($key, $allowed, true)) {
+            return false;
+        }
+        $params = is_array($context['request_params'] ?? null) ? $context['request_params'] : [];
+
+        return ($params[$key] ?? null) === ($rule['value'] ?? null);
+    }
+
+    /**
+     * @param  array<string, mixed>  $rule
+     * @param  array<string, mixed>  $context
+     */
+    private function evaluateDynamic(array $rule, array $context): bool
+    {
+        $key = is_string($rule['key'] ?? null) ? $rule['key'] : '';
+        if ($key === '') {
+            return false;
+        }
+        $dynamic = is_array($context['dynamic'] ?? null) ? $context['dynamic'] : [];
+
+        return ($dynamic[$key] ?? null) === ($rule['value'] ?? null);
     }
 
     /**

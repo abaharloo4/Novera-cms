@@ -21,6 +21,21 @@ final class ProPluginHooks
         $this->bindings->registerPath('post.date_jalali', static fn (array $ctx): string => is_string($ctx['post_date_jalali'] ?? null) ? $ctx['post_date_jalali'] : '');
         $this->bindings->registerPath('post.author_name', static fn (array $ctx): string => is_string($ctx['post_author_name'] ?? null) ? $ctx['post_author_name'] : '');
         $this->bindings->registerPath('archive.title', static fn (array $ctx): string => is_string($ctx['archive_title'] ?? null) ? $ctx['archive_title'] : '');
+        $this->bindings->registerPath('archive.description', static fn (array $ctx): string => is_string($ctx['archive_description'] ?? null) ? $ctx['archive_description'] : '');
+        $this->bindings->registerPath('author.name', static fn (array $ctx): string => is_string($ctx['author_name'] ?? null) ? $ctx['author_name'] : '');
+        $this->bindings->registerPath('author.bio', static fn (array $ctx): string => is_string($ctx['author_bio'] ?? null) ? $ctx['author_bio'] : '');
+        $this->bindings->registerPath('term.name', static fn (array $ctx): string => is_string($ctx['term_name'] ?? null) ? $ctx['term_name'] : '');
+        $this->bindings->registerPath('term.slug', static fn (array $ctx): string => is_string($ctx['term_slug'] ?? null) ? $ctx['term_slug'] : '');
+        $this->bindings->registerPath('request.param', static function (array $ctx): string {
+            $allowed = ['q', 'page', 'sort', 'category', 'tag'];
+            $key = is_string($ctx['request_param_key'] ?? null) ? $ctx['request_param_key'] : '';
+            if (! in_array($key, $allowed, true)) {
+                return '';
+            }
+            $params = is_array($ctx['request_params'] ?? null) ? $ctx['request_params'] : [];
+
+            return is_scalar($params[$key] ?? null) ? (string) $params[$key] : '';
+        });
         $this->bindings->registerPath('user.name', static fn (array $ctx): string => is_string($ctx['user_name'] ?? null) ? $ctx['user_name'] : 'کاربر مهمان');
         $this->bindings->registerPath('user.email', static fn (array $ctx): string => is_string($ctx['user_email'] ?? null) ? $ctx['user_email'] : '');
     }
@@ -71,7 +86,7 @@ final class ProPluginHooks
             'pro.call_to_action' => $this->renderCallToAction($settings, $class),
             'pro.price_list' => $this->renderPriceList($settings, $class),
             'pro.table_of_contents' => $this->renderTableOfContents($settings, $class, $context),
-            default => $currentHtml,
+            default => ProExtraRenderers::render($type, $settings, $class, $context) ?? $currentHtml,
         };
     }
 

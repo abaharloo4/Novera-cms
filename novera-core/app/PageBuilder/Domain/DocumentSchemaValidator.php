@@ -82,17 +82,17 @@ final class DocumentSchemaValidator
 
         /** @var array<string, mixed> $rawSettings */
         $rawSettings = is_array($node['settings'] ?? null) ? $node['settings'] : [];
-        $block = $registry->get($type);
+        $widget = $registry->getWidget($type);
         $nodeSchemaVersion = is_int($node['schema_version'] ?? null) ? $node['schema_version'] : 1;
 
-        if ($block !== null) {
-            if ($block->migrator !== null && $nodeSchemaVersion < $block->schemaVersion) {
-                $rawSettings = ($block->migrator)($rawSettings, $nodeSchemaVersion);
-                $nodeSchemaVersion = $block->schemaVersion;
+        if ($widget !== null) {
+            if ($widget->migrator !== null && $nodeSchemaVersion < $widget->version) {
+                $rawSettings = ($widget->migrator)($rawSettings, $nodeSchemaVersion);
+                $nodeSchemaVersion = $widget->version;
             }
 
-            if ($block->settingsSchema !== []) {
-                $rawSettings = array_intersect_key($rawSettings, $block->settingsSchema);
+            if ($widget->controls !== []) {
+                $rawSettings = array_intersect_key($rawSettings, $widget->controls);
             }
         }
 
@@ -132,6 +132,14 @@ final class DocumentSchemaValidator
             'mobile' => array_key_exists('mobile', $rawVisibility) ? (bool) $rawVisibility['mobile'] : true,
         ];
 
+        $rawClasses = is_array($node['classes'] ?? null) ? $node['classes'] : [];
+        $classes = [];
+        foreach ($rawClasses as $cls) {
+            if (is_string($cls) && preg_match('/^[a-zA-Z_][a-zA-Z0-9_\-]*$/', $cls) === 1) {
+                $classes[] = $cls;
+            }
+        }
+
         return [
             'id' => $id,
             'type' => $type,
@@ -141,6 +149,7 @@ final class DocumentSchemaValidator
             'hidden' => (bool) ($node['hidden'] ?? false),
             'settings' => $rawSettings,
             'style' => is_array($node['style'] ?? null) ? $node['style'] : [],
+            'classes' => array_values(array_unique($classes)),
             'visibility' => $visibility,
             'motion' => is_array($node['motion'] ?? null) ? $node['motion'] : [],
             'meta' => $sanitizedMeta,

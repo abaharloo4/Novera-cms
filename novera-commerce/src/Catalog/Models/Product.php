@@ -7,9 +7,12 @@ namespace Novera\Commerce\Catalog\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 final class Product extends Model
 {
+    use SoftDeletes;
+
     protected $table = 'commerce_products';
 
     /** @var list<string> */
@@ -18,13 +21,14 @@ final class Product extends Model
         'name',
         'slug',
         'sku',
+        'short_description',
         'description',
+        'status',
         'price_rial',
         'compare_at_price_rial',
         'tax_rate',
-        'stock_quantity',
-        'is_active',
-        'meta',
+        'media_json',
+        'meta_json',
     ];
 
     /** @var array<string, string> */
@@ -32,9 +36,8 @@ final class Product extends Model
         'category_id' => 'integer',
         'price_rial' => 'integer',
         'compare_at_price_rial' => 'integer',
-        'stock_quantity' => 'integer',
-        'is_active' => 'boolean',
-        'meta' => 'array',
+        'media_json' => 'array',
+        'meta_json' => 'array',
     ];
 
     public function category(): BelongsTo

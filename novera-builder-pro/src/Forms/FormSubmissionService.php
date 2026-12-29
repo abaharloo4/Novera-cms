@@ -55,6 +55,30 @@ final class FormSubmissionService
                 continue;
             }
 
+            if ($value !== '' && ($type === 'tel' || $type === 'iran_mobile') && ! $this->isValidIranMobile($value)) {
+                $errors[$name] = 'شماره موبایل ایران معتبر نیست.';
+
+                continue;
+            }
+
+            if ($value !== '' && $type === 'national_id' && ! $this->isValidIranNationalId($value)) {
+                $errors[$name] = 'کد ملی معتبر نیست.';
+
+                continue;
+            }
+
+            if ($value !== '' && $type === 'number' && ! is_numeric($value)) {
+                $errors[$name] = 'مقدار عددی معتبر نیست.';
+
+                continue;
+            }
+
+            if ($type === 'acceptance' && $required && ! in_array(strtolower($value), ['1', 'true', 'on', 'yes'], true)) {
+                $errors[$name] = 'تأیید این گزینه الزامی است.';
+
+                continue;
+            }
+
             $data[$name] = $value;
         }
 
@@ -93,6 +117,33 @@ final class FormSubmissionService
         fclose($handle);
 
         return is_string($csv) ? $csv : '';
+    }
+
+    private function isValidIranMobile(string $value): bool
+    {
+        $digits = preg_replace('/[\s\-()]/', '', $value) ?? '';
+
+        return preg_match('/^(?:\+98|0098|0)?9\d{9}$/', $digits) === 1;
+    }
+
+    private function isValidIranNationalId(string $code): bool
+    {
+        if (preg_match('/^\d{10}$/', $code) !== 1) {
+            return false;
+        }
+        if (preg_match('/^(\d)\1{9}$/', $code) === 1) {
+            return false;
+        }
+
+        $sum = 0;
+        for ($i = 0; $i < 9; $i++) {
+            $sum += ((int) $code[$i]) * (10 - $i);
+        }
+        $remainder = $sum % 11;
+        $check = (int) $code[9];
+
+        return ($remainder < 2 && $check === $remainder)
+            || ($remainder >= 2 && $check === (11 - $remainder));
     }
 
     private function escapeCsvCell(string $value): string

@@ -9,6 +9,7 @@ interface CanvasFrameProps {
     selectedNodeId: string | null;
     direction: DirectionMode;
     viewport: ViewportMode;
+    customWidth?: number | null;
     tokens: Record<string, string>;
     fonts?: Record<string, string | number>;
     renderUrl?: string;
@@ -100,6 +101,7 @@ export function CanvasFrame({
     selectedNodeId,
     direction,
     viewport,
+    customWidth = null,
     tokens,
     fonts = {},
     renderUrl,
@@ -149,7 +151,7 @@ export function CanvasFrame({
 
     const canvasSrcDoc = useMemo(() => {
         const origin = typeof window !== 'undefined' ? window.location.origin : '';
-        const estedadHref = `${origin}/builder-assets/fonts/estedad/index.css`;
+        const postHref = `${origin}/builder-assets/fonts/post/index.css`;
         const primary = tokens.primary || '#6658E8';
         const secondary = tokens.secondary || '#252C3A';
         const accent = tokens.accent || '#C7F36B';
@@ -157,7 +159,7 @@ export function CanvasFrame({
         const surface = tokens.surface || '#FFFFFF';
         const text = tokens.text || '#111521';
         const border = tokens.border || '#D5DCE6';
-        const fontFa = String(fonts.fa || 'Estedad');
+        const fontFa = String(fonts.fa || 'Post');
         const fontEn = String(fonts.en || 'Space Grotesk');
         const baseSize = Number(fonts.base_size || 16);
         const lineHeight = Number(fonts.line_height || 1.7);
@@ -169,7 +171,12 @@ export function CanvasFrame({
         const bodyHtml =
             serverHtml !== null ? serverHtml : renderFallbackHtml(doc.sections, selectedNodeId, viewport);
 
-        return `<!DOCTYPE html><html dir="${direction}"><head><meta charset="utf-8"><link rel="stylesheet" href="${estedadHref}"><style>:root{--nv-color-surface:${surface};--nv-color-bg:${bg};--nv-color-text:${text};--nv-color-primary:${primary};--nv-color-secondary:${secondary};--nv-color-accent:${accent};--nv-color-border:${border};--nv-font-fa:'${fontFa}';--nv-font-en:'${fontEn}';}body{margin:0;padding:16px;font-family:'${fontFa}','${fontEn}',system-ui,sans-serif;font-size:${baseSize}px;line-height:${lineHeight};background:var(--nv-color-bg);color:var(--nv-color-text);}[class*="nb-n-"]{cursor:pointer;transition:outline-color 120ms ease;}${serverCss}${selectedRule}</style></head><body>${bodyHtml || '<p style="color:#8792A5;text-align:center;">برای شروع یک بلوک را بکشید یا کلیک کنید</p>'}<script>
+        const extraTokenVars = Object.entries(tokens)
+            .filter(([k, v]) => /^[a-z0-9_-]+$/i.test(k) && typeof v === 'string' && v.trim() !== '')
+            .map(([k, v]) => `--nv-color-${k}:${v.replace(/[;<>{}]/g, '')};`)
+            .join('');
+
+        return `<!DOCTYPE html><html dir="${direction}"><head><meta charset="utf-8"><link rel="stylesheet" href="${postHref}"><style>:root{--nv-color-surface:${surface};--nv-color-bg:${bg};--nv-color-text:${text};--nv-color-primary:${primary};--nv-color-secondary:${secondary};--nv-color-accent:${accent};--nv-color-border:${border};${extraTokenVars}--nv-font-fa:'${fontFa}';--nv-font-en:'${fontEn}';}body{margin:0;padding:16px;font-family:'${fontFa}','${fontEn}',system-ui,sans-serif;font-size:${baseSize}px;line-height:${lineHeight};background:var(--nv-color-bg);color:var(--nv-color-text);}[class*="nb-n-"]{cursor:pointer;transition:outline-color 120ms ease;}${serverCss}${selectedRule}</style></head><body>${bodyHtml || '<p style="color:#8792A5;text-align:center;">برای شروع یک بلوک را بکشید یا کلیک کنید</p>'}<script>
 function resolveNodeId(target){var el=target.closest('[data-node-id], [class*="nb-n-"]');if(!el)return null;var id=el.getAttribute('data-node-id');if(!id){var m=el.className.match(/nb-n-([a-zA-Z0-9_-]+)/);if(m)id=m[1];}return id;}
 document.addEventListener('click',function(e){var id=resolveNodeId(e.target);if(id){window.parent.postMessage({kind:'NOVERA_SELECT_NODE',payload:{nodeId:id}},'*');}else{window.parent.postMessage({kind:'NOVERA_CANVAS_CLICK',payload:{}},'*');}});
 document.addEventListener('contextmenu',function(e){var id=resolveNodeId(e.target);if(!id)return;e.preventDefault();window.parent.postMessage({kind:'NOVERA_CONTEXT_MENU',payload:{nodeId:id,clientX:e.clientX,clientY:e.clientY}},'*');});
@@ -194,7 +201,7 @@ document.addEventListener('dblclick',function(e){var fieldEl=e.target.closest('[
                 title="Novera Page Builder Canvas"
                 sandbox="allow-scripts"
                 srcDoc={canvasSrcDoc}
-                style={{ inlineSize: VIEWPORT_WIDTHS[viewport] }}
+                style={{ inlineSize: customWidth ? `${customWidth}px` : VIEWPORT_WIDTHS[viewport] }}
                 className="min-h-0 w-full max-w-full flex-1 rounded-lg border border-stone-300 bg-white shadow-sm transition-all"
             />
             {onSelectPreset && (

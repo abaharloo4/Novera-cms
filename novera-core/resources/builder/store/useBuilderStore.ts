@@ -81,6 +81,7 @@ interface BuilderState {
     pasteNode: (targetParentId: string | null) => void;
     copyStyle: (nodeId: string) => void;
     pasteStyle: (nodeId: string) => void;
+    resetNodeStyle: (nodeId: string) => void;
     renameNode: (nodeId: string, label: string) => void;
     toggleNodeLock: (nodeId: string) => void;
     toggleNodeVisibility: (nodeId: string) => void;
@@ -256,6 +257,24 @@ export const useBuilderStore = create<BuilderState>((set, get) => ({
             execute: (doc) => ({
                 ...doc,
                 sections: mapNodes(doc.sections, (n) => (n.id === nodeId ? { ...n, style: structuredClone(nextStyle) } : n)),
+            }),
+            undo: (doc) => ({
+                ...doc,
+                sections: mapNodes(doc.sections, (n) => (n.id === nodeId ? { ...n, style: structuredClone(prevStyle) } : n)),
+            }),
+        });
+    },
+
+    resetNodeStyle: (nodeId) => {
+        const existing = findNodeById(get().document.sections, nodeId);
+        if (!existing || existing.locked) return;
+        const prevStyle = structuredClone(existing.style ?? {});
+
+        get().runCommand({
+            label: `Reset style ${nodeId}`,
+            execute: (doc) => ({
+                ...doc,
+                sections: mapNodes(doc.sections, (n) => (n.id === nodeId ? { ...n, style: {} } : n)),
             }),
             undo: (doc) => ({
                 ...doc,

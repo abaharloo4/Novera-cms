@@ -44,8 +44,24 @@ final class BindingResolver
         $raw = ($this->sources[$path])($context);
         $value = ($raw !== null && $raw !== '' && is_scalar($raw)) ? (string) $raw : $fallback;
 
-        $prefix = is_string($binding['prefix'] ?? null) ? $binding['prefix'] : '';
-        $suffix = is_string($binding['suffix'] ?? null) ? $binding['suffix'] : '';
+        $dateFormat = is_string($binding['date_format'] ?? null) ? trim($binding['date_format']) : '';
+        if ($dateFormat !== '' && $value !== '') {
+            try {
+                $dt = is_numeric($value)
+                    ? (new \DateTimeImmutable)->setTimestamp((int) $value)
+                    : new \DateTimeImmutable($value);
+                $value = $dt->format($dateFormat);
+            } catch (\Throwable) {
+                // Keep raw value when not parseable as a date
+            }
+        }
+
+        $prefix = is_string($binding['before'] ?? null)
+            ? $binding['before']
+            : (is_string($binding['prefix'] ?? null) ? $binding['prefix'] : '');
+        $suffix = is_string($binding['after'] ?? null)
+            ? $binding['after']
+            : (is_string($binding['suffix'] ?? null) ? $binding['suffix'] : '');
 
         return $this->escape($prefix.$value.$suffix, $escapeContext);
     }

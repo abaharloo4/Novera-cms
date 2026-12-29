@@ -13,6 +13,30 @@ export interface NodeVisibility {
     mobile: boolean;
 }
 
+export interface SizeValue {
+    size: number | string;
+    unit: 'px' | '%' | 'em' | 'rem' | 'vw' | 'vh' | 'custom';
+}
+
+export interface BoxValue {
+    block_start?: number | string;
+    inline_end?: number | string;
+    block_end?: number | string;
+    inline_start?: number | string;
+    unit?: string;
+    linked?: boolean;
+}
+
+export interface GlobalRefValue {
+    $global: string;
+}
+
+export interface ResponsiveValue<T = unknown> {
+    desktop?: T;
+    tablet?: T;
+    mobile?: T;
+}
+
 export interface BuilderNode {
     id: string;
     type: string;
@@ -22,6 +46,7 @@ export interface BuilderNode {
     hidden?: boolean;
     settings: Record<string, unknown>;
     style: Record<string, unknown>;
+    classes?: string[];
     visibility?: NodeVisibility;
     motion?: Record<string, unknown>;
     meta?: Record<string, unknown>;
@@ -31,7 +56,7 @@ export interface BuilderNode {
 }
 
 export interface BuilderDocument {
-    schema_version: 1 | 2;
+    schema_version: 1 | 2 | 3;
     type: string;
     meta?: Record<string, unknown>;
     sections: BuilderNode[];
@@ -46,6 +71,7 @@ export interface SettingFieldSchema {
     type: string;
     label?: string;
     default?: unknown;
+    tab?: InspectorTabMode;
     section?: string;
     placeholder?: string;
     options?: Array<FieldOption | string>;
@@ -56,6 +82,9 @@ export interface SettingFieldSchema {
     step?: number;
     units?: string[];
     responsive?: boolean;
+    states?: StyleStateMode[];
+    dynamic?: boolean;
+    selectors?: Record<string, string>;
 }
 
 export interface BlockMetadata {
@@ -63,8 +92,16 @@ export interface BlockMetadata {
     label: string;
     category: string;
     icon: string;
+    keywords?: string[];
+    tier?: 'free' | 'pro';
     schema_version: number;
+    version?: number;
     is_dynamic: boolean;
+    parts?: Record<string, string>;
+    supports?: string[];
+    assets?: { css?: string[]; js?: string[] };
+    elementor_type?: string | null;
+    controls?: Record<string, SettingFieldSchema>;
     settings_schema: Record<string, SettingFieldSchema>;
 }
 

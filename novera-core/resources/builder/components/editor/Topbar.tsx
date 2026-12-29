@@ -1,4 +1,4 @@
-import { Monitor, Palette, Redo2, Search, Smartphone, Tablet, Undo2, UploadCloud } from 'lucide-react';
+import { History, LayoutTemplate, Monitor, Palette, Redo2, Search, Smartphone, Tablet, Undo2, UploadCloud } from 'lucide-react';
 import type { EditorMode, SlotRegistration, ViewportMode } from '../../types';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { Tooltip } from './Tooltip';
@@ -10,6 +10,7 @@ interface TopbarProps {
     canUndo: boolean;
     canRedo: boolean;
     viewport: ViewportMode;
+    customViewportWidth?: number | null;
     editorMode: EditorMode;
     statusMessage: string | null;
     previewUrl?: string;
@@ -17,8 +18,11 @@ interface TopbarProps {
     onUndo: () => void;
     onRedo: () => void;
     onViewportChange: (mode: ViewportMode) => void;
+    onCustomViewportWidthChange?: (width: number | null) => void;
     onToggleMode: () => void;
     onOpenFinder: () => void;
+    onOpenHistory?: () => void;
+    onOpenTemplates?: () => void;
     onOpenTokens: () => void;
     onSaveDraft: () => void;
     onPublish: () => void;
@@ -31,6 +35,7 @@ export function Topbar({
     canUndo,
     canRedo,
     viewport,
+    customViewportWidth = null,
     editorMode,
     statusMessage,
     previewUrl,
@@ -38,8 +43,11 @@ export function Topbar({
     onUndo,
     onRedo,
     onViewportChange,
+    onCustomViewportWidthChange,
     onToggleMode,
     onOpenFinder,
+    onOpenHistory,
+    onOpenTemplates,
     onOpenTokens,
     onSaveDraft,
     onPublish,
@@ -107,11 +115,14 @@ export function Topbar({
                         <Tooltip key={mode} label={tip}>
                             <button
                                 type="button"
-                                onClick={() => onViewportChange(mode)}
+                                onClick={() => {
+                                    onCustomViewportWidthChange?.(null);
+                                    onViewportChange(mode);
+                                }}
                                 aria-label={label}
-                                aria-pressed={viewport === mode}
+                                aria-pressed={viewport === mode && customViewportWidth === null}
                                 className={`cursor-pointer rounded p-2 ${
-                                    viewport === mode ? 'bg-[#6658E8] text-white' : 'hover:bg-[#252C3A]'
+                                    viewport === mode && customViewportWidth === null ? 'bg-[#6658E8] text-white' : 'hover:bg-[#252C3A]'
                                 }`}
                             >
                                 <Icon className="h-4 w-4" aria-hidden="true" />
@@ -119,6 +130,31 @@ export function Topbar({
                         </Tooltip>
                     );
                 })}
+                {onCustomViewportWidthChange && (
+                    <Tooltip label="عرض دلخواه پیش‌نمایش (px)">
+                        <input
+                            type="number"
+                            min={320}
+                            max={1920}
+                            dir="ltr"
+                            aria-label="عرض دلخواه بوم"
+                            placeholder="px"
+                            value={customViewportWidth ?? ''}
+                            onChange={(e) => {
+                                const raw = e.target.value.trim();
+                                if (raw === '') {
+                                    onCustomViewportWidthChange(null);
+                                    return;
+                                }
+                                const parsed = Number(raw);
+                                if (Number.isFinite(parsed) && parsed >= 320 && parsed <= 1920) {
+                                    onCustomViewportWidthChange(parsed);
+                                }
+                            }}
+                            className="w-16 rounded border border-[#343E52] bg-[#252C3A] px-1.5 py-1 text-center font-mono text-[11px] text-[#F4F6FA] focus:border-[#6658E8] focus:outline-none"
+                        />
+                    </Tooltip>
+                )}
                 <div className="mx-2 h-5 w-px bg-[#343E52]" />
                 <Tooltip label={editorMode === 'simple' ? 'تغییر به حالت پیشرفته (همه تنظیمات CSS و لایه‌ها)' : 'بازگشت به حالت ساده (محتوا و ظاهر سریع)'}>
                     <button
@@ -144,6 +180,31 @@ export function Topbar({
                         >
                             <Search className="h-3.5 w-3.5 text-[#D5DCE6]" aria-hidden="true" />
                             جستجو
+                        </button>
+                    </Tooltip>
+                )}
+                {onOpenHistory && (
+                    <Tooltip label="تاریخچه نسخه‌ها و بازگردانی">
+                        <button
+                            type="button"
+                            onClick={onOpenHistory}
+                            aria-label="تاریخچه"
+                            className="inline-flex cursor-pointer items-center gap-1 rounded border border-[#343E52] bg-[#252C3A] px-2.5 py-1.5 text-xs hover:border-[#6658E8]"
+                        >
+                            <History className="h-3.5 w-3.5 text-[#D5DCE6]" aria-hidden="true" />
+                            تاریخچه
+                        </button>
+                    </Tooltip>
+                )}
+                {onOpenTemplates && (
+                    <Tooltip label="کتابخانه قالب‌ها (ذخیره، درج، Import/Export JSON)">
+                        <button
+                            type="button"
+                            onClick={onOpenTemplates}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded border border-[#343E52] bg-[#252C3A] px-2.5 py-1.5 text-xs hover:border-[#6658E8]"
+                        >
+                            <LayoutTemplate className="h-3.5 w-3.5 text-[#C7F36B]" aria-hidden="true" />
+                            قالب‌ها
                         </button>
                     </Tooltip>
                 )}

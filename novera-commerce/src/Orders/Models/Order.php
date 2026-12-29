@@ -14,29 +14,38 @@ final class Order extends Model
     /** @var list<string> */
     protected $fillable = [
         'order_number',
-        'user_id',
+        'customer_id',
+        'customer_name',
+        'customer_phone',
+        'customer_email',
         'order_status',
         'payment_status',
         'fulfillment_status',
+        'gateway_ref',
         'subtotal_rial',
-        'discount_total_rial',
-        'tax_total_rial',
-        'shipping_total_rial',
-        'grand_total_rial',
+        'discount_rial',
+        'tax_rial',
+        'shipping_rial',
+        'total_rial',
         'shipping_method',
-        'shipping_address',
+        'shipping_address_json',
+        'coupon_code',
         'notes',
+        'meta_json',
+        'paid_at',
     ];
 
     /** @var array<string, string> */
     protected $casts = [
-        'user_id' => 'integer',
+        'customer_id' => 'integer',
         'subtotal_rial' => 'integer',
-        'discount_total_rial' => 'integer',
-        'tax_total_rial' => 'integer',
-        'shipping_total_rial' => 'integer',
-        'grand_total_rial' => 'integer',
-        'shipping_address' => 'array',
+        'discount_rial' => 'integer',
+        'tax_rial' => 'integer',
+        'shipping_rial' => 'integer',
+        'total_rial' => 'integer',
+        'shipping_address_json' => 'array',
+        'meta_json' => 'array',
+        'paid_at' => 'datetime',
     ];
 
     public function items(): HasMany

@@ -33,13 +33,14 @@ it('migrates schema_version 1 documents to version 2 idempotently without losing
 
     $v2 = $migrator->migrate($v1);
 
-    expect($v2['schema_version'])->toBe(2);
+    expect($v2['schema_version'])->toBe(3);
     expect($v2['meta'])->toMatchArray(['title_override' => 'صفحه فرود']);
 
     $section = $v2['sections'][0];
     expect($section['label'])->toBe('');
     expect($section['locked'])->toBeFalse();
     expect($section['hidden'])->toBeFalse();
+    expect($section['classes'])->toBe([]);
     expect($section['visibility'])->toBe(['desktop' => true, 'tablet' => true, 'mobile' => true]);
     expect($section['motion'])->toBe([]);
     expect($section['meta'])->toBe([]);

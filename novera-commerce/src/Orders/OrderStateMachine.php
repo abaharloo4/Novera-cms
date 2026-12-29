@@ -44,6 +44,17 @@ final class OrderStateMachine
         'returned' => [],
     ];
 
+    public static function canTransition(string $axis, string $from, string $to): bool
+    {
+        try {
+            self::assertTransition($axis, $from, $to);
+
+            return true;
+        } catch (InvalidArgumentException) {
+            return false;
+        }
+    }
+
     public static function assertTransition(string $axis, string $from, string $to): void
     {
         $matrix = match ($axis) {

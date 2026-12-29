@@ -33,7 +33,7 @@ class AdminPanelProvider extends PanelProvider
             ->brandName('نوورا CMS')
             ->brandLogo(fn () => view('components.novera-logo', ['size' => 24, 'subtitle' => 'پنل مدیریت']))
             ->login()
-            ->font('Estedad', url: asset('fonts/estedad/index.css'), provider: LocalFontProvider::class)
+            ->font('Post', url: asset('fonts/post/index.css'), provider: LocalFontProvider::class)
             ->defaultAvatarProvider(LocalAvatarProvider::class)
             ->colors([
                 'primary' => Color::hex('#6658E8'),

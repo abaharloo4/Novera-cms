@@ -11,6 +11,8 @@ use Novera\Commerce\Catalog\Models\ProductVariant;
 
 final class StockMovement extends Model
 {
+    public $timestamps = false;
+
     protected $table = 'commerce_stock_movements';
 
     /** @var list<string> */

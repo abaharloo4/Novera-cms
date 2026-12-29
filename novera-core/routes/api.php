@@ -8,11 +8,12 @@ use App\Http\Controllers\Api\ContentController;
 use App\Http\Controllers\Api\CoreDataController;
 use App\Http\Controllers\Api\MediaController;
 use App\Http\Controllers\Api\WebhookController;
+use App\Http\Middleware\EmergencyModeMiddleware;
 use App\Plugins\Registries\ExtensionRegistry;
 use Illuminate\Support\Facades\Route;
 
 // Auth routes — no authentication required (login/logout/refresh)
-Route::prefix('v1')->name('api.v1.')->group(function () {
+Route::prefix('v1')->name('api.v1.')->middleware([EmergencyModeMiddleware::class])->group(function () {
     Route::middleware('throttle:api-auth')->group(function () {
         Route::post('/auth/login', [AuthController::class, 'login'])->name('auth.login');
         Route::post('/internal/verify-member', [MemberAuthController::class, 'verifyCredentialsForCloud'])

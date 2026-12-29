@@ -9,6 +9,7 @@ use App\Localization\Http\SetLocaleMiddleware;
 use App\Ops\Actions\HealthChecker;
 use App\Ops\Http\Controllers\InstallerController;
 use App\Ops\Http\SecurityHeadersMiddleware;
+use App\PageBuilder\Http\ElementorImportController;
 use App\PageBuilder\Http\PageBuilderController;
 use App\PageBuilder\Http\TemplateLibraryController;
 use App\Plugins\Registries\ExtensionRegistry;
@@ -29,6 +30,23 @@ Route::get('/health', static function (Request $request, HealthChecker $health) 
 
     return response()->json($report, $report['status'] === 'healthy' ? 200 : 503);
 })->name('novera.health');
+
+Route::get('/builder-assets/fonts/post/{file}', static function (string $file) {
+    $allowed = [
+        'index.css' => 'text/css; charset=UTF-8',
+        'Post-Regular.ttf' => 'font/ttf',
+        'Post-Bold.otf' => 'font/otf',
+    ];
+    abort_unless(isset($allowed[$file]), 404);
+    $path = public_path("fonts/post/{$file}");
+    abort_unless(is_file($path), 404);
+
+    return response()->file($path, [
+        'Content-Type' => $allowed[$file],
+        'Access-Control-Allow-Origin' => '*',
+        'Cache-Control' => 'public, max-age=31536000, immutable',
+    ]);
+})->name('novera.builder.font.post');
 
 Route::get('/builder-assets/fonts/estedad/{file}', static function (string $file) {
     $allowed = [
@@ -70,6 +88,8 @@ Route::middleware(['web', 'auth', SecurityHeadersMiddleware::class.':builder'])
         Route::post('/templates/import', [TemplateLibraryController::class, 'import'])->name('templates.import');
         Route::get('/templates/{template}/export', [TemplateLibraryController::class, 'export'])->name('templates.export');
         Route::delete('/templates/{template}', [TemplateLibraryController::class, 'destroy'])->name('templates.destroy');
+        Route::post('/import/elementor/preview', [ElementorImportController::class, 'preview'])->name('import.elementor.preview');
+        Route::post('/import/elementor', [ElementorImportController::class, 'import'])->name('import.elementor.store');
         Route::get('/{document}', [PageBuilderController::class, 'edit'])->name('edit');
         Route::get('/{document}/preview', [PageBuilderController::class, 'preview'])->name('preview');
         Route::post('/{document}/draft', [PageBuilderController::class, 'saveDraft'])->name('draft');
@@ -78,7 +98,15 @@ Route::middleware(['web', 'auth', SecurityHeadersMiddleware::class.':builder'])
         Route::post('/{document}/render', [PageBuilderController::class, 'render'])->name('render');
         Route::get('/{document}/revisions', [PageBuilderController::class, 'revisions'])->name('revisions.index');
         Route::post('/{document}/revisions/{revision}/restore', [PageBuilderController::class, 'restoreRevision'])->name('revisions.restore');
+        Route::post('/{document}/lock/heartbeat', [PageBuilderController::class, 'lockHeartbeat'])->name('lock.heartbeat');
+        Route::post('/{document}/lock/takeover', [PageBuilderController::class, 'lockTakeOver'])->name('lock.takeover');
+        Route::delete('/{document}/lock', [PageBuilderController::class, 'lockRelease'])->name('lock.release');
+        Route::post('/{document}/preview-token', [PageBuilderController::class, 'createPreviewToken'])->name('preview-token');
     });
+
+Route::middleware(['web', SecurityHeadersMiddleware::class.':frontend'])
+    ->get('/builder-preview/{document}', [PageBuilderController::class, 'sharedPreview'])
+    ->name('novera.builder.shared-preview');
 
 Route::middleware(['web', SetLocaleMiddleware::class, SecurityHeadersMiddleware::class.':frontend'])
     ->group(function (): void {

@@ -8,10 +8,24 @@ use InvalidArgumentException;
 
 final class DocumentMigrator
 {
-    public const int CURRENT_VERSION = 2;
+    public const int CURRENT_VERSION = 3;
+
+    /** @var list<string> */
+    public const array DOCUMENT_TYPES = [
+        'page',
+        'header',
+        'footer',
+        'single',
+        'archive',
+        'search',
+        '404',
+        'popup',
+        'loop-item',
+        'section',
+    ];
 
     /**
-     * Upgrade supported legacy document payloads (v1) to v2 idempotently.
+     * Upgrade supported legacy document payloads (v1/v2) to v3 idempotently.
      *
      * @param  array<string, mixed>  $document
      * @return array<string, mixed>
@@ -19,8 +33,8 @@ final class DocumentMigrator
     public function migrate(array $document): array
     {
         $version = $document['schema_version'] ?? null;
-        if ($version !== 1 && $version !== self::CURRENT_VERSION) {
-            throw new InvalidArgumentException('Unsupported or missing document schema_version (expected 1 or 2).');
+        if ($version !== 1 && $version !== 2 && $version !== self::CURRENT_VERSION) {
+            throw new InvalidArgumentException('Unsupported or missing document schema_version (expected 1, 2, or 3).');
         }
 
         $sections = [];
@@ -30,10 +44,13 @@ final class DocumentMigrator
             }
         }
 
+        /** @var array<string, mixed> $meta */
+        $meta = is_array($document['meta'] ?? null) ? $document['meta'] : [];
+
         return [
             'schema_version' => self::CURRENT_VERSION,
-            'type' => is_string($document['type'] ?? null) ? $document['type'] : 'page',
-            'meta' => is_array($document['meta'] ?? null) ? $document['meta'] : [],
+            'type' => is_string($document['type'] ?? null) && $document['type'] !== '' ? $document['type'] : 'page',
+            'meta' => $meta,
             'sections' => $sections,
         ];
     }
@@ -62,7 +79,15 @@ final class DocumentMigrator
             'mobile' => array_key_exists('mobile', $rawVisibility) ? (bool) $rawVisibility['mobile'] : true,
         ];
 
-        $migrated = [
+        $rawClasses = is_array($node['classes'] ?? null) ? $node['classes'] : [];
+        $classes = [];
+        foreach ($rawClasses as $cls) {
+            if (is_string($cls) && preg_match('/^[a-zA-Z_][a-zA-Z0-9_\-]*$/', $cls) === 1) {
+                $classes[] = $cls;
+            }
+        }
+
+        return [
             'id' => $node['id'] ?? '',
             'type' => $node['type'] ?? '',
             'schema_version' => is_int($node['schema_version'] ?? null) ? $node['schema_version'] : 1,
@@ -71,6 +96,7 @@ final class DocumentMigrator
             'hidden' => (bool) ($node['hidden'] ?? false),
             'settings' => is_array($node['settings'] ?? null) ? $node['settings'] : [],
             'style' => is_array($node['style'] ?? null) ? $node['style'] : [],
+            'classes' => array_values(array_unique($classes)),
             'visibility' => $visibility,
             'motion' => is_array($node['motion'] ?? null) ? $node['motion'] : [],
             'meta' => is_array($node['meta'] ?? null) ? $node['meta'] : [],
@@ -78,7 +104,5 @@ final class DocumentMigrator
             'conditions' => is_array($node['conditions'] ?? null) ? $node['conditions'] : [],
             'children' => $children,
         ];
-
-        return $migrated;
     }
 }
