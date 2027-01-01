@@ -19,6 +19,8 @@ interface BootConfig {
     previewTokenUrl?: string;
     mediaListUrl?: string;
     mediaUploadUrl?: string;
+    elementorPreviewUrl?: string;
+    elementorImportUrl?: string;
     revisionsUrl?: string;
     csrfToken?: string;
 }
@@ -78,6 +80,8 @@ if (rootEl) {
                 previewTokenUrl={config.previewTokenUrl}
                 mediaListUrl={config.mediaListUrl}
                 mediaUploadUrl={config.mediaUploadUrl}
+                elementorPreviewUrl={config.elementorPreviewUrl}
+                elementorImportUrl={config.elementorImportUrl}
                 revisionsUrl={config.revisionsUrl}
                 csrfToken={config.csrfToken}
                 onSaveDraft={(isAutosave = false) =>

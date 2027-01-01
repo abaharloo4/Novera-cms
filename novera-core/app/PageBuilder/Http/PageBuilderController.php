@@ -75,6 +75,8 @@ final class PageBuilderController extends Controller
                 'previewTokenUrl' => route('novera.builder.preview-token', $document),
                 'mediaListUrl' => route('novera.builder.media.index'),
                 'mediaUploadUrl' => route('novera.builder.media.store'),
+                'elementorPreviewUrl' => route('novera.builder.import.elementor.preview'),
+                'elementorImportUrl' => route('novera.builder.import.elementor.store'),
                 'csrfToken' => csrf_token(),
             ],
         ]);

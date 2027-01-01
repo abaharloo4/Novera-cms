@@ -4,6 +4,7 @@ import { findNodeById, useBuilderStore } from '../store/useBuilderStore';
 import type { BlockMetadata, BridgeMessage, BuilderNode, NoveraBuilderSDK } from '../types';
 import { MediaPickerModal } from './MediaPickerModal';
 import { CanvasFrame } from './editor/CanvasFrame';
+import { ElementorImportModal } from './editor/ElementorImportModal';
 import { FinderModal } from './editor/FinderModal';
 import { HistoryDrawer } from './editor/HistoryDrawer';
 import { InspectorPanel } from './editor/InspectorPanel';
@@ -26,6 +27,8 @@ interface EditorAppProps {
     previewTokenUrl?: string;
     mediaListUrl?: string;
     mediaUploadUrl?: string;
+    elementorPreviewUrl?: string;
+    elementorImportUrl?: string;
     revisionsUrl?: string;
     csrfToken?: string;
     onSaveDraft?: (isAutosave?: boolean) => Promise<void>;
@@ -43,6 +46,8 @@ export function EditorApp({
     previewTokenUrl,
     mediaListUrl,
     mediaUploadUrl,
+    elementorPreviewUrl,
+    elementorImportUrl,
     revisionsUrl,
     csrfToken,
     onSaveDraft,
@@ -97,6 +102,7 @@ export function EditorApp({
     const [lockConflictHolder, setLockConflictHolder] = useState<string | null>(null);
     const [tokensOpen, setTokensOpen] = useState(false);
     const [templatesOpen, setTemplatesOpen] = useState(false);
+    const [elementorOpen, setElementorOpen] = useState(false);
     const [historyOpen, setHistoryOpen] = useState(false);
     const [customViewportWidth, setCustomViewportWidth] = useState<number | null>(null);
     const [finderOpen, setFinderOpen] = useState(false);
@@ -446,6 +452,7 @@ export function EditorApp({
                 onOpenFinder={() => setFinderOpen(true)}
                 onOpenHistory={() => setHistoryOpen(true)}
                 onOpenTemplates={() => setTemplatesOpen(true)}
+                onOpenElementorImport={() => setElementorOpen(true)}
                 onOpenTokens={() => setTokensOpen(true)}
                 onSaveDraft={() => void runAction(() => onSaveDraft?.(false) ?? Promise.resolve(), 'پیش‌نویس ذخیره شد')}
                 onPublish={() => void handlePublishWithQuality()}
@@ -724,6 +731,14 @@ export function EditorApp({
                     }
                 }}
                 onClose={() => setTemplatesOpen(false)}
+            />
+
+            <ElementorImportModal
+                open={elementorOpen}
+                previewUrl={elementorPreviewUrl}
+                importUrl={elementorImportUrl}
+                csrfToken={csrfToken}
+                onClose={() => setElementorOpen(false)}
             />
         </div>
     );

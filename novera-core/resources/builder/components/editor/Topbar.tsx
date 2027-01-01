@@ -1,4 +1,4 @@
-import { History, LayoutTemplate, Monitor, Palette, Redo2, Search, Smartphone, Tablet, Undo2, UploadCloud } from 'lucide-react';
+import { FileUp, History, LayoutTemplate, Monitor, Palette, Redo2, Search, Smartphone, Tablet, Undo2, UploadCloud } from 'lucide-react';
 import type { EditorMode, SlotRegistration, ViewportMode } from '../../types';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { Tooltip } from './Tooltip';
@@ -23,6 +23,7 @@ interface TopbarProps {
     onOpenFinder: () => void;
     onOpenHistory?: () => void;
     onOpenTemplates?: () => void;
+    onOpenElementorImport?: () => void;
     onOpenTokens: () => void;
     onSaveDraft: () => void;
     onPublish: () => void;
@@ -48,6 +49,7 @@ export function Topbar({
     onOpenFinder,
     onOpenHistory,
     onOpenTemplates,
+    onOpenElementorImport,
     onOpenTokens,
     onSaveDraft,
     onPublish,
@@ -205,6 +207,18 @@ export function Topbar({
                         >
                             <LayoutTemplate className="h-3.5 w-3.5 text-[#C7F36B]" aria-hidden="true" />
                             قالب‌ها
+                        </button>
+                    </Tooltip>
+                )}
+                {onOpenElementorImport && (
+                    <Tooltip label="وارد کردن فایل JSON از Elementor">
+                        <button
+                            type="button"
+                            onClick={onOpenElementorImport}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded border border-[#343E52] bg-[#252C3A] px-2.5 py-1.5 text-xs hover:border-[#6658E8]"
+                        >
+                            <FileUp className="h-3.5 w-3.5 text-[#C7F36B]" aria-hidden="true" />
+                            وارد کردن از Elementor
                         </button>
                     </Tooltip>
                 )}
