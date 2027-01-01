@@ -1,7 +1,7 @@
 # Tasks: SPEC-011
 مسیرها نسبت به `novera-core/` مگر ذکر شود.
 
-- [ ] T01 (FR-STB-09): در ریشه‌ی مخزن `git checkout fc95eff -- novera-specs`. فایل‌های `00-overview`…`07-elementor-import` جدید را به `specs/010-builder-elementor-parity/parity/` منتقل کن.
+- [x] T01 (FR-STB-09): در ریشه‌ی مخزن `git checkout fc95eff -- novera-specs`. فایل‌های `00-overview`…`07-elementor-import` جدید را به `specs/010-builder-elementor-parity/parity/` منتقل کن.
 - [ ] T02 (01): تست `tests/Feature/ThemesAndPlugins/PluginWebBootTest.php`: با دیتابیس فایلی/MySQL که جدول `plugins` و یک افزونه‌ی active دارد، برنامه‌ی تازه boot شود و providerش load شده باشد. `Model::unsetConnectionResolver()` قبل از boot تا حالت وب شبیه‌سازی شود.
 - [ ] T03 (01): اصلاح `app/Plugins/PluginsServiceProvider.php`. manifest نمونه باید `providers` و capabilityهای `core.providers.register`, `core.routes.register` داشته باشد؛ route از طریق `ExtensionRegistry` ثبت شود.
 - [ ] T04 (08): دو تست fail روی MariaDB به خاطر `permissions.slug`؛ ستون درست `name` است. تست را اصلاح کن.
