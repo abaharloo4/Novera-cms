@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use Illuminate\Container\Container;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Application;
+use Illuminate\Support\Facades\Facade;
 use Illuminate\Support\Facades\File;
 
 it('loads active plugin service provider during fresh web boot when connection resolver is unset', function (): void {
@@ -21,6 +23,8 @@ it('loads active plugin service provider during fresh web boot when connection r
 
     $previousConnection = getenv('DB_CONNECTION');
     $previousDatabase = getenv('DB_DATABASE');
+    $previousContainer = Container::getInstance();
+    $previousFacadeApp = Facade::getFacadeApplication();
     $previousResolver = Model::getConnectionResolver();
 
     try {
@@ -114,6 +118,11 @@ SQL);
             $_SERVER['DB_DATABASE'] = $previousDatabase;
         }
 
+        Container::setInstance($previousContainer);
+        if ($previousFacadeApp !== null) {
+            Facade::setFacadeApplication($previousFacadeApp);
+            Facade::clearResolvedInstances();
+        }
         if ($previousResolver !== null) {
             Model::setConnectionResolver($previousResolver);
         }

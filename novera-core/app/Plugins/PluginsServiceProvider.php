@@ -20,7 +20,11 @@ final class PluginsServiceProvider extends ServiceProvider
         $this->app->singleton(PluginBootstrapper::class, static fn (): PluginBootstrapper => new PluginBootstrapper);
 
         $this->app->booting(function (): void {
-            if (Model::getConnectionResolver() === null && $this->app->bound('db')) {
+            if (! $this->app->bound('config') || ! $this->app->bound('db')) {
+                return;
+            }
+
+            if (Model::getConnectionResolver() === null) {
                 Model::setConnectionResolver($this->app->make('db'));
             }
 
