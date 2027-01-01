@@ -7,7 +7,7 @@
 - [x] T04 (08): دو تست fail روی MariaDB به خاطر `permissions.slug`؛ ستون درست `name` است. تست را اصلاح کن.
 - [x] T05 (02): تست HTTP برای `POST /admin/builder/import/elementor` (انتظار 201). در `ElementorImportController.php` فراخوانی را به `create(title:, docType:, locale:, initialPayload:, authorId:)` تغییر بده.
 - [x] T06 (02): دکمه‌ی «وارد کردن از Elementor» در `resources/builder/` (انتخاب فایل، جهت RTL/LTR، پیش‌نمایش گزارش، تأیید، رفتن به سند).
-- [ ] T07 (03): تست و component تب در `resources/js/` برای `[data-nv-tabs]`: `aria-selected`، `hidden`، کلیدهای چپ/راست با رعایت RTL. چند ویجت تب در یک صفحه مستقل باشند.
+- [x] T07 (03): تست و component تب در `resources/js/` برای `[data-nv-tabs]`: `aria-selected`، `hidden`، کلیدهای چپ/راست با رعایت RTL. چند ویجت تب در یک صفحه مستقل باشند.
 - [ ] T08 (04): تست HTTP: صفحه‌ی منتشرشده با بلاک form باید `<form` با CSRF و فیلدهای تعریف‌شده داشته باشد. renderer را در `app/PageBuilder/Domain/` بساز و روی `builder.render.slot` ثبت کن. پیام موفق/خطا و honeypot. فرم ناموجود: چیزی چاپ نشود.
 - [ ] T09 (05): تست نصب از بدون `.env`/sqlite. رفع در `app/Ops/Http/Controllers/InstallerController.php`، `app/Ops/Actions/EnvWriter.php`، `public/index.php`. بعد از نصب صفحه‌ی خانه‌ی اولیه ساخته شود.
 - [ ] T10 (06): تست رفت‌وبرگشت؛ رفع `app/Ops/Actions/RestoreManager.php` (خط‌های 68 و 103) مطابق `BackupManager`.

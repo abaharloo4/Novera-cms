@@ -1,4 +1,5 @@
 import Alpine from '@alpinejs/csp';
+import { initTabs } from './tabs.js';
 
 const savedTheme = localStorage.getItem('novera-theme');
 document.documentElement.dataset.theme = savedTheme === 'dark' ? 'dark' : 'light';
@@ -79,3 +80,9 @@ Alpine.data('passwordToggle', () => ({
 
 window.Alpine = Alpine;
 Alpine.start();
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => initTabs(document));
+} else {
+    initTabs(document);
+}
