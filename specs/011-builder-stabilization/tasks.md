@@ -12,6 +12,6 @@
 - [x] T09 (05): تست نصب از بدون `.env`/sqlite. رفع در `app/Ops/Http/Controllers/InstallerController.php`، `app/Ops/Actions/EnvWriter.php`، `public/index.php`. بعد از نصب صفحه‌ی خانه‌ی اولیه ساخته شود.
 - [x] T10 (06): تست رفت‌وبرگشت؛ رفع `app/Ops/Actions/RestoreManager.php` (خط‌های 68 و 103) مطابق `BackupManager`.
 - [x] T11 (07): در `novera-builder-pro/bootstrap/BuilderProServiceProvider.php` ثبت widget و renderer را قبل از `isProLicensed()` ببر؛ وضعیت قفل را روی تعریف ویجت بگذار. ذخیره‌ی node تازه یا تغییر node‌ Pro بدون لایسنس رد شود؛ node دست‌نخورده حفظ شود.
-- [ ] T12 (07): Client-safe: `property_exists($document,'active_revision_id')` روی مدل همیشه false است؛ پرچم از نسخه‌ی قبلی سند خوانده شود، نه payload. تست: حذف ساختار رد شود.
+- [x] T12 (07): Client-safe: `property_exists($document,'active_revision_id')` روی مدل همیشه false است؛ پرچم از نسخه‌ی قبلی سند خوانده شود، نه payload. تست: حذف ساختار رد شود.
 - [ ] T13 (08): صفر کردن خطاهای Pint و PHPStan در core و builder-pro. job کامرس در CI فعلاً `continue-on-error`.
 - [ ] T14: اجرای checklist و گزارش با خروجی واقعی.

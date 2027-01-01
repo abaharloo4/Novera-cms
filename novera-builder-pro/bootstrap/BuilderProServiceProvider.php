@@ -63,24 +63,14 @@ final class BuilderProServiceProvider extends ServiceProvider
         $hooks->addFilter(
             'builder.document.saving',
             function (array $payload, mixed $document = null, mixed $authorId = null) use ($isLicensed): array {
+                $prevPayload = $this->loadPreviousPayload($document);
+
                 if (! $isLicensed) {
-                    $prevPayload = $this->loadPreviousPayload($document);
                     $this->assertNoUnlicensedProMutation($prevPayload, $payload);
                 }
 
-                if (! is_object($document) || ! property_exists($document, 'active_revision_id')) {
-                    return $payload;
-                }
-                if (($payload['meta']['client_safe'] ?? false) !== true) {
-                    return $payload;
-                }
-                $guard = $this->app->make(ClientSafeGuard::class);
-                $revisionClass = 'App\\PageBuilder\\Models\\BuilderRevision';
-                if (class_exists($revisionClass) && $document->active_revision_id !== null) {
-                    $prev = $revisionClass::query()->find($document->active_revision_id);
-                    if ($prev !== null && is_array($prev->json_payload)) {
-                        $guard->assertClientSafeMutation($prev->json_payload, $payload);
-                    }
+                if ($prevPayload !== null && ($prevPayload['meta']['client_safe'] ?? false) === true) {
+                    $this->app->make(ClientSafeGuard::class)->assertClientSafeMutation($prevPayload, $payload);
                 }
 
                 return $payload;
