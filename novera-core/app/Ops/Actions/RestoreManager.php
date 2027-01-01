@@ -65,7 +65,7 @@ final class RestoreManager
             $this->restoreDatabase("{$extractDir}/database.sql", $manifest['database']['driver'] ?? null);
 
             // 2. Restore storage
-            $this->restoreStorage("{$extractDir}/storage.tar");
+            $this->restoreStorage("{$extractDir}/storage.zip");
 
             // 3. Extensions manifest (informational only - extensions must be installed separately)
             $extensionCount = $manifest['extensions']['count'] ?? 0;
@@ -100,7 +100,7 @@ final class RestoreManager
         }
 
         // Check required files exist
-        $required = ['manifest.json', 'database.sql', 'storage.tar', 'extensions.json'];
+        $required = ['manifest.json', 'database.sql', 'storage.zip', 'extensions.json'];
         $names = [];
         for ($i = 0; $i < $zip->numFiles; $i++) {
             $names[] = $zip->getNameIndex($i);
@@ -174,18 +174,38 @@ final class RestoreManager
         }
 
         $storagePath = storage_path('app');
-
-        $command = sprintf(
-            'tar -xf %s -C %s 2>&1',
-            escapeshellarg($archiveFile),
-            escapeshellarg($storagePath)
-        );
-
-        exec($command, $output, $returnCode);
-
-        if ($returnCode !== 0) {
-            throw new RuntimeException('Storage restore failed: '.implode("\n", $output));
+        if (! is_dir($storagePath)) {
+            mkdir($storagePath, 0775, true);
         }
+
+        $zip = new \ZipArchive;
+        if ($zip->open($archiveFile) !== true) {
+            throw new RuntimeException('Failed to open storage ZIP archive.');
+        }
+
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $opsys = 0;
+            $attr = 0;
+            if ($zip->getExternalAttributesIndex($i, $opsys, $attr)) {
+                $mode = ($attr >> 16) & 0170000;
+                if ($mode === 0120000) {
+                    $zip->close();
+                    throw new RuntimeException('Storage ZIP contains unsafe symlink entry.');
+                }
+            }
+            $entryName = str_replace('\\', '/', (string) $zip->getNameIndex($i));
+            if (str_contains($entryName, '..') || str_contains($entryName, "\0") || str_starts_with($entryName, '/')) {
+                $zip->close();
+                throw new RuntimeException('Storage ZIP contains unsafe path entry.');
+            }
+        }
+
+        if (! $zip->extractTo($storagePath)) {
+            $zip->close();
+            throw new RuntimeException('Storage restore extraction failed.');
+        }
+
+        $zip->close();
     }
 
     private function removeDirectory(string $dir): void
