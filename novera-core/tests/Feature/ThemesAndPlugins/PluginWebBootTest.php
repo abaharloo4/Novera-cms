@@ -25,7 +25,6 @@ it('loads active plugin service provider during fresh web boot when connection r
     $previousDatabase = getenv('DB_DATABASE');
     $previousContainer = Container::getInstance();
     $previousFacadeApp = Facade::getFacadeApplication();
-    $previousResolver = Model::getConnectionResolver();
 
     try {
         File::ensureDirectoryExists($srcDir);
@@ -118,13 +117,11 @@ SQL);
             $_SERVER['DB_DATABASE'] = $previousDatabase;
         }
 
+        Model::unsetConnectionResolver();
         Container::setInstance($previousContainer);
         if ($previousFacadeApp !== null) {
             Facade::setFacadeApplication($previousFacadeApp);
             Facade::clearResolvedInstances();
-        }
-        if ($previousResolver !== null) {
-            Model::setConnectionResolver($previousResolver);
         }
 
         File::deleteDirectory(base_path('extensions/plugins/novera-test'));

@@ -24,9 +24,7 @@ final class PluginsServiceProvider extends ServiceProvider
                 return;
             }
 
-            if (Model::getConnectionResolver() === null) {
-                Model::setConnectionResolver($this->app->make('db'));
-            }
+            Model::setConnectionResolver($this->app->make('db'));
 
             $this->app->make(PluginBootstrapper::class)->bootstrap(
                 $this->app,
