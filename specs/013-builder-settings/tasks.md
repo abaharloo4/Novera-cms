@@ -1,0 +1,12 @@
+# Tasks: SPEC-013
+- [ ] T01: permissionهای `builder.settings.manage`, `builder.design`, `builder.upload_svg`, `builder.templates` در `database/seeders/RolesSeeder.php` + migration برای نصب‌های موجود.
+- [ ] T02: Action خواندن/نوشتن با cache و تست.
+- [ ] T03: صفحه‌ی Filament با تب‌های General، Integrations، Advanced، Performance، Features.
+- [ ] T04: وصل General (post typeها، رنگ/فونت پیش‌فرض).
+- [ ] T05: وصل Advanced و Performance به `CompilerService`، `StorefrontController` و layout.
+- [ ] T06: وصل Integrations (secret فقط سمت سرور؛ کلید نقشه‌ی سمت کاربر با محدودیت دامنه).
+- [ ] T07: Role Manager + اعمال در `PageBuilderController` و `BlockPermissionPolicy` (الان هیچ‌جا استفاده نمی‌شود).
+- [ ] T08: Element Manager.
+- [ ] T09: Tools (هر ابزار یک commit: T09a بازسازی CSS، T09b Safe Mode، T09c جایگزینی URL روی JSON اسناد، T09d maintenance، T09e برگشت نسخه).
+- [ ] T10: System Info.
+- [ ] T11: تست مرورگر کل صفحه.

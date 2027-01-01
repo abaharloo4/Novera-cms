@@ -1,0 +1,16 @@
+# Tasks: SPEC-014 (مسیرها نسبت به `novera-core/`)
+- [ ] T01: تست Red: header منتشرشده در HTML صفحه‌ی خانه.
+- [ ] T02: migration شرط‌ها + model.
+- [ ] T03: `TemplateTypeRegistry` و `ConditionRegistry`؛ capability `builder.templates.register` و `builder.datasources.register`.
+- [ ] T04: `ThemeResolver` با تست اولویت و تعارض؛ منطق `novera-builder-pro/src/ThemeBuilder/TemplateAssignmentResolver.php` منتقل و نسخه‌ی تکراری حذف شود.
+- [ ] T05: header/footer در `app/Themes/Http/StorefrontController.php` و layout هر دو تم.
+- [ ] T06: 404 در exception handler (`bootstrap/app.php`).
+- [ ] T07: UI پنل: Filament resource «قالب‌ها» (نوع، شرط‌ها، وضعیت، «ویرایش با بیلدر»، هشدار تعارض).
+- [ ] T08: single در `singleEntry()` و صفحه‌ها.
+- [ ] T09: archive، blog، taxonomy، search.
+- [ ] T10: data source: site, post, term, author؛ ثبت باز برای افزونه.
+- [ ] T11: ویجت‌های پویا، هر کدام یک commit (T11a…): site_logo, site_title, nav_menu, post_title, post_content, post_excerpt, featured_image, post_info, archive_title, posts/loop + pagination.
+- [ ] T12: پیش‌نمایش با انتخاب مورد نمونه.
+- [ ] T13: قفل Pro در ساخت/ویرایش؛ اعمال قالب منتشرشده بدون لایسنس.
+- [ ] T14: افزونه‌ی نمونه با نوع قالب آزمایشی (دروازه‌ی محصول فاز ۲).
+- [ ] T15: E2E Playwright کل checklist.
