@@ -1,0 +1,77 @@
+{
+  "schema_version": 3,
+  "type": "page",
+  "sections": [
+    {
+      "id": "sec_ref_1",
+      "type": "section",
+      "children": [
+        {
+          "id": "cnt_1",
+          "type": "container",
+          "settings": { "layout": "stack", "gap": 16 },
+          "children": [
+            { "id": "w_01", "type": "heading", "settings": { "text": "صفحه‌ی مرجع کارایی نوورا", "level": 1 } },
+            { "id": "w_02", "type": "rich_text", "settings": { "html": "<p>متن نمونه برای بررسی بودجه‌ی CSS و JS و تعداد کوئری‌ها.</p>" } },
+            { "id": "w_03", "type": "button", "settings": { "label": "شروع", "url": "/start", "target": "_self" } },
+            { "id": "w_04", "type": "image", "settings": { "src": "/media/hero-1.webp", "alt": "تصویر ۱" } },
+            { "id": "w_05", "type": "heading", "settings": { "text": "ویژگی‌ها", "level": 2 } },
+            { "id": "w_06", "type": "rich_text", "settings": { "html": "<p>پاراگراف توضیحی بخش اول.</p>" } }
+          ]
+        },
+        {
+          "id": "cnt_2",
+          "type": "container",
+          "settings": { "layout": "grid", "columns": 3, "gap": 16 },
+          "children": [
+            { "id": "w_07", "type": "image", "settings": { "src": "/media/card-2.webp", "alt": "تصویر ۲" } },
+            { "id": "w_08", "type": "image", "settings": { "src": "/media/card-3.webp", "alt": "تصویر ۳" } },
+            { "id": "w_09", "type": "image", "settings": { "src": "/media/card-4.webp", "alt": "تصویر ۴" } },
+            { "id": "w_10", "type": "heading", "settings": { "text": "کارت اول", "level": 3 } },
+            { "id": "w_11", "type": "heading", "settings": { "text": "کارت دوم", "level": 3 } },
+            { "id": "w_12", "type": "heading", "settings": { "text": "کارت سوم", "level": 3 } }
+          ]
+        },
+        {
+          "id": "cnt_3",
+          "type": "container",
+          "settings": { "layout": "stack", "gap": 16 },
+          "children": [
+            { "id": "w_13", "type": "tabs", "settings": { "items": "تب اول|محتوای تب اول\nتب دوم|محتوای تب دوم\nتب سوم|محتوای تب سوم" } },
+            { "id": "w_14", "type": "heading", "settings": { "text": "توضیحات تب", "level": 2 } },
+            { "id": "w_15", "type": "rich_text", "settings": { "html": "<p>جزئیات تکمیلی بخش تب‌ها.</p>" } },
+            { "id": "w_16", "type": "button", "settings": { "label": "بیشتر بدانید", "url": "/docs", "target": "_self" } },
+            { "id": "w_17", "type": "image", "settings": { "src": "/media/banner-5.webp", "alt": "تصویر ۵" } },
+            { "id": "w_18", "type": "rich_text", "settings": { "html": "<p>خلاصه‌ی امکانات.</p>" } }
+          ]
+        },
+        {
+          "id": "cnt_4",
+          "type": "container",
+          "settings": { "layout": "stack", "gap": 12 },
+          "children": [
+            { "id": "w_19", "type": "accordion", "settings": { "items": "سوال اول|پاسخ اول\nسوال دوم|پاسخ دوم\nسوال سوم|پاسخ سوم" } },
+            { "id": "w_20", "type": "heading", "settings": { "text": "پرسش‌های متداول", "level": 2 } },
+            { "id": "w_21", "type": "rich_text", "settings": { "html": "<p>پاسخ‌های رایج کاربران.</p>" } },
+            { "id": "w_22", "type": "image", "settings": { "src": "/media/faq-6.webp", "alt": "تصویر ۶" } },
+            { "id": "w_23", "type": "button", "settings": { "label": "پشتیبانی", "url": "/support", "target": "_self" } },
+            { "id": "w_24", "type": "rich_text", "settings": { "html": "<p>راهنمای تماس سریع.</p>" } }
+          ]
+        },
+        {
+          "id": "cnt_5",
+          "type": "container",
+          "settings": { "layout": "stack", "gap": 16 },
+          "children": [
+            { "id": "w_25", "type": "heading", "settings": { "text": "تماس با ما", "level": 2 } },
+            { "id": "w_26", "type": "rich_text", "settings": { "html": "<p>فرم زیر را تکمیل کنید.</p>" } },
+            { "id": "w_27", "type": "form", "settings": { "slug": "perf-contact-form" } },
+            { "id": "w_28", "type": "rich_text", "settings": { "html": "<p>پاسخ در کمتر از ۲۴ ساعت.</p>" } },
+            { "id": "w_29", "type": "button", "settings": { "label": "بازگشت به بالا", "url": "#top", "target": "_self" } },
+            { "id": "w_30", "type": "heading", "settings": { "text": "پایان صفحه مرجع", "level": 3 } }
+          ]
+        }
+      ]
+    }
+  ]
+}
