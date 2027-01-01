@@ -20,6 +20,7 @@ use Novera\BuilderPro\ProExtraWidgets;
 use Novera\BuilderPro\ProPluginHooks;
 use Novera\BuilderPro\ThemeBuilder\TemplateAssignmentResolver;
 use Novera\LicenseGuard\LicenseGuard;
+use RuntimeException;
 use Throwable;
 
 final class BuilderProServiceProvider extends ServiceProvider
@@ -39,16 +40,34 @@ final class BuilderProServiceProvider extends ServiceProvider
         HookBusInterface $hooks,
         ProPluginHooks $proHooks,
     ): void {
+        $isLicensed = $this->isProLicensed();
+
         $hooks->addFilter(
             'builder.render.slot',
-            static fn (string $html, string $slotId, array $slotMeta, array $context): string => $proHooks->renderDynamicSlot($html, $slotId, $slotMeta, $context),
+            static function (mixed $html, mixed ...$args) use ($proHooks): mixed {
+                if (! is_string($html)) {
+                    return $html;
+                }
+                $slotId = is_string($args[0] ?? null) ? $args[0] : '';
+                /** @var array<string, mixed> $slotMeta */
+                $slotMeta = is_array($args[1] ?? null) ? $args[1] : [];
+                /** @var array<string, mixed> $context */
+                $context = is_array($args[2] ?? null) ? $args[2] : [];
+
+                return $proHooks->renderDynamicSlot($html, $slotId, $slotMeta, $context);
+            },
             priority: 10,
             source: 'novera/builder-pro',
         );
 
         $hooks->addFilter(
             'builder.document.saving',
-            function (array $payload, mixed $document = null, mixed $authorId = null): array {
+            function (array $payload, mixed $document = null, mixed $authorId = null) use ($isLicensed): array {
+                if (! $isLicensed) {
+                    $prevPayload = $this->loadPreviousPayload($document);
+                    $this->assertNoUnlicensedProMutation($prevPayload, $payload);
+                }
+
                 if (! is_object($document) || ! property_exists($document, 'active_revision_id')) {
                     return $payload;
                 }
@@ -70,7 +89,13 @@ final class BuilderProServiceProvider extends ServiceProvider
             source: 'novera/builder-pro',
         );
 
-        if (! $this->isProLicensed()) {
+        foreach ($this->widgetDefinitions() as $widget) {
+            $registeredWidget = $widget->withLocked(! $isLicensed);
+            $extensions->registerExtension('blocks', $registeredWidget->type, $registeredWidget->toBlockDefinition(), source: 'novera/builder-pro');
+            $blocks->registerWidget($registeredWidget);
+        }
+
+        if (! $isLicensed) {
             return;
         }
 
@@ -87,11 +112,6 @@ final class BuilderProServiceProvider extends ServiceProvider
             asset('plugins/novera/builder-pro/editor.js'),
             source: 'novera/builder-pro',
         );
-
-        foreach ($this->widgetDefinitions() as $widget) {
-            $extensions->registerExtension('blocks', $widget->type, $widget->toBlockDefinition(), source: 'novera/builder-pro');
-            $blocks->registerWidget($widget);
-        }
     }
 
     /**
@@ -370,6 +390,77 @@ final class BuilderProServiceProvider extends ServiceProvider
             ),
             ...ProExtraWidgets::definitions(),
         ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function loadPreviousPayload(mixed $document): ?array
+    {
+        if (! is_object($document)) {
+            return null;
+        }
+
+        $activeRevId = method_exists($document, 'getAttribute')
+            ? $document->getAttribute('active_revision_id')
+            : (property_exists($document, 'active_revision_id') ? $document->active_revision_id : null);
+
+        $revisionClass = 'App\\PageBuilder\\Models\\BuilderRevision';
+        if ($activeRevId === null || ! class_exists($revisionClass)) {
+            return null;
+        }
+
+        $prev = $revisionClass::query()->find($activeRevId);
+
+        return ($prev !== null && is_array($prev->json_payload)) ? $prev->json_payload : null;
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $previousPayload
+     * @param  array<string, mixed>  $nextPayload
+     */
+    private function assertNoUnlicensedProMutation(?array $previousPayload, array $nextPayload): void
+    {
+        $prevPro = $this->collectProNodes($previousPayload['sections'] ?? []);
+        $nextPro = $this->collectProNodes($nextPayload['sections'] ?? []);
+
+        foreach ($nextPro as $nodeId => $encodedNode) {
+            if (! array_key_exists($nodeId, $prevPro)) {
+                throw new RuntimeException('افزودن ویجت Pro نیازمند لایسنس معتبر است.');
+            }
+            if ($prevPro[$nodeId] !== $encodedNode) {
+                throw new RuntimeException('ویرایش ویجت Pro نیازمند لایسنس معتبر است.');
+            }
+        }
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function collectProNodes(mixed $nodes): array
+    {
+        if (! is_array($nodes)) {
+            return [];
+        }
+
+        $found = [];
+        foreach ($nodes as $node) {
+            if (! is_array($node)) {
+                continue;
+            }
+            $type = is_string($node['type'] ?? null) ? $node['type'] : '';
+            $id = is_string($node['id'] ?? null) ? $node['id'] : '';
+            if (str_starts_with($type, 'pro.') && $id !== '') {
+                $found[$id] = (string) json_encode($node, JSON_UNESCAPED_UNICODE);
+            }
+            if (isset($node['children']) && is_array($node['children'])) {
+                foreach ($this->collectProNodes($node['children']) as $childId => $childJson) {
+                    $found[$childId] = $childJson;
+                }
+            }
+        }
+
+        return $found;
     }
 
     private function isProLicensed(): bool

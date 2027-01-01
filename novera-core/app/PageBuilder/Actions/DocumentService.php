@@ -74,8 +74,16 @@ final class DocumentService
         ?int $expectedVersion = null,
     ): BuilderRevision {
         if ($this->hooks !== null) {
+            $errorsBefore = count($this->hooks->errors());
             /** @var mixed $filteredPayload */
             $filteredPayload = $this->hooks->applyFilters('builder.document.saving', $payload, $document, $authorId);
+            $errorsAfter = $this->hooks->errors();
+            if (count($errorsAfter) > $errorsBefore) {
+                $latest = $errorsAfter[count($errorsAfter) - 1];
+                if ($latest['hook'] === 'builder.document.saving') {
+                    throw new RuntimeException($latest['message']);
+                }
+            }
             if (is_array($filteredPayload)) {
                 /** @var array<string, mixed> $filteredPayload */
                 $payload = $filteredPayload;

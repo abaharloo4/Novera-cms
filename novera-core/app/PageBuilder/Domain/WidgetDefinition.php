@@ -35,6 +35,7 @@ final readonly class WidgetDefinition
         public int $version = 1,
         public ?Closure $migrator = null,
         public ?string $elementorType = null,
+        public bool $locked = false,
     ) {}
 
     public static function fromBlockDefinition(BlockDefinition $block): self
@@ -89,6 +90,28 @@ final readonly class WidgetDefinition
         );
     }
 
+    public function withLocked(bool $locked): self
+    {
+        return new self(
+            type: $this->type,
+            label: $this->label,
+            category: $this->category,
+            icon: $this->icon,
+            keywords: $this->keywords,
+            tier: $this->tier,
+            isDynamic: $this->isDynamic,
+            controls: $this->controls,
+            parts: $this->parts,
+            supports: $this->supports,
+            renderer: $this->renderer,
+            assets: $this->assets,
+            version: $this->version,
+            migrator: $this->migrator,
+            elementorType: $this->elementorType,
+            locked: $locked,
+        );
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -101,6 +124,7 @@ final readonly class WidgetDefinition
             'icon' => $this->icon,
             'keywords' => $this->keywords,
             'tier' => $this->tier,
+            'locked' => $this->locked,
             'schema_version' => $this->version,
             'version' => $this->version,
             'is_dynamic' => $this->isDynamic,
