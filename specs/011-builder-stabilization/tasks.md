@@ -14,4 +14,4 @@
 - [x] T11 (07): در `novera-builder-pro/bootstrap/BuilderProServiceProvider.php` ثبت widget و renderer را قبل از `isProLicensed()` ببر؛ وضعیت قفل را روی تعریف ویجت بگذار. ذخیره‌ی node تازه یا تغییر node‌ Pro بدون لایسنس رد شود؛ node دست‌نخورده حفظ شود.
 - [x] T12 (07): Client-safe: `property_exists($document,'active_revision_id')` روی مدل همیشه false است؛ پرچم از نسخه‌ی قبلی سند خوانده شود، نه payload. تست: حذف ساختار رد شود.
 - [x] T13 (08): صفر کردن خطاهای Pint و PHPStan در core و builder-pro. job کامرس در CI فعلاً `continue-on-error`.
-- [ ] T14: اجرای checklist و گزارش با خروجی واقعی.
+- [x] T14: اجرای checklist و گزارش با خروجی واقعی.

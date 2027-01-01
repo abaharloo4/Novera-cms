@@ -34,7 +34,7 @@ it('renders pro.posts_grid with recent_posts context and escapes HTML safely (T0
 it('registers builder.render.slot before checking edit license so expired sites keep rendering (T07-03)', function (): void {
     $source = (string) file_get_contents(dirname(__DIR__, 2).'/bootstrap/BuilderProServiceProvider.php');
     $renderPos = strpos($source, "addFilter(\n            'builder.render.slot'");
-    $licensePos = strpos($source, 'if (! $this->isProLicensed())');
+    $licensePos = strpos($source, 'if (! $isLicensed)');
 
     expect($renderPos)->not->toBeFalse();
     expect($licensePos)->not->toBeFalse();
