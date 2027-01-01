@@ -325,6 +325,7 @@ final class BlockRegistry
                 return "<div class=\"nb-richtext{$dropClass} {$class}\">{$html}</div>";
             },
             elementorType: 'text-editor',
+            styles: ['.nb-rich-dropcap p:first-of-type::first-letter { font-size: 2.5em; font-weight: 700; line-height: 1; padding-inline-end: 0.15em; }'],
         ));
 
         $this->registerWidget(new WidgetDefinition(
@@ -611,6 +612,7 @@ final class BlockRegistry
                 return "<div class=\"nb-video {$class}\"><video class=\"nb-video-el\" preload=\"metadata\"{$attrStr}{$posterAttr}><source src=\"{$url}\"></video></div>";
             },
             elementorType: 'video',
+            styles: ['.nb-video-el { inline-size: 100%; border-radius: 8px; }'],
         ));
 
         $this->registerWidget(new WidgetDefinition(
@@ -646,6 +648,7 @@ final class BlockRegistry
                 return "<span class=\"nb-icon {$class}\" aria-hidden=\"true\">{$symbol}</span>";
             },
             elementorType: 'icon',
+            styles: ['.nb-icon { display: inline-flex; align-items: center; justify-content: center; }'],
         ));
 
         $this->registerWidget(new WidgetDefinition(
@@ -681,6 +684,7 @@ final class BlockRegistry
                 return "<ul class=\"nb-icon-list {$class}\">".implode('', $lis).'</ul>';
             },
             elementorType: 'icon-list',
+            styles: ['.nb-icon-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }'],
         ));
 
         $this->registerWidget(new WidgetDefinition(
@@ -724,6 +728,7 @@ final class BlockRegistry
                 return "<div class=\"nb-embed {$class}\"><iframe src=\"{$url}\" title=\"{$title}\" loading=\"lazy\" sandbox=\"allow-scripts allow-same-origin allow-presentation\" referrerpolicy=\"strict-origin-when-cross-origin\" allowfullscreen></iframe></div>";
             },
             elementorType: null,
+            styles: ['.nb-embed iframe, .nb-aparat iframe { inline-size: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 8px; }'],
         ));
 
         $this->registerWidget(new WidgetDefinition(
@@ -761,6 +766,7 @@ final class BlockRegistry
                 return "<div class=\"nb-aparat {$class}\"><iframe src=\"{$src}\" title=\"{$title}\" loading=\"lazy\" sandbox=\"allow-scripts allow-same-origin allow-presentation\" allowfullscreen></iframe></div>";
             },
             elementorType: null,
+            styles: ['.nb-embed iframe, .nb-aparat iframe { inline-size: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 8px; }'],
         ));
 
         $this->registerWidget(new WidgetDefinition(

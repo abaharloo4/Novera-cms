@@ -183,6 +183,7 @@ final class FreeExtraWidgets
                 return "<div class=\"nb-image-carousel {$class}\" data-nv-carousel data-slides-show=\"{$toShow}\" data-slides-scroll=\"{$toScroll}\" data-autoplay=\"{$autoplay}\" data-pause-hover=\"{$pauseHover}\" data-infinite=\"{$infinite}\" data-speed=\"{$speed}\" role=\"region\" aria-roledescription=\"carousel\" aria-label=\"اسلایدر تصاویر\"><div class=\"nb-carousel-track\">".implode('', $slides)."</div>{$arrowsHtml}{$dotsHtml}</div>";
             },
             elementorType: 'image-carousel',
+            styles: ['.nb-image-carousel { position: relative; overflow: hidden; } .nb-carousel-track { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; } .nb-carousel-slide { flex: 0 0 auto; scroll-snap-align: start; } .nb-carousel-slide img { display: block; max-inline-size: 100%; border-radius: 8px; }'],
         ));
 
         $registry->registerWidget(new WidgetDefinition(
@@ -259,6 +260,7 @@ final class FreeExtraWidgets
                 return "<figure class=\"nb-audio {$class}\">{$caption}<audio preload=\"metadata\"{$attrStr}><source src=\"{$url}\"></audio></figure>";
             },
             elementorType: 'audio',
+            styles: ['.nb-audio audio { inline-size: 100%; }'],
         ));
 
         $registry->registerWidget(new WidgetDefinition(
@@ -313,6 +315,7 @@ final class FreeExtraWidgets
                 return "<span class=\"nb-read-more {$class}\" data-read-more=\"true\">{$text}</span>";
             },
             elementorType: 'read-more',
+            styles: ['.nb-read-more { display: inline-block; font-weight: 600; }'],
         ));
 
         $registry->registerWidget(new WidgetDefinition(
@@ -379,6 +382,7 @@ final class FreeExtraWidgets
                 return "<div class=\"nb-text-path{$showPath} {$class}\"><svg viewBox=\"0 0 300 180\" role=\"img\" aria-label=\"{$text}\"><defs><path id=\"{$pathId}-d\" d=\"{$d}\"/></defs><path class=\"nb-text-path-stroke\" d=\"{$d}\" fill=\"none\"/>{$textEl}</svg></div>";
             },
             elementorType: 'text-path',
+            styles: ['.nb-text-path svg { inline-size: 100%; block-size: auto; } .nb-text-path-stroke { stroke: transparent; } .nb-text-path-visible .nb-text-path-stroke { stroke: currentColor; stroke-opacity: 0.35; }'],
         ));
     }
 }

@@ -18,6 +18,7 @@ final readonly class WidgetDefinition
      * @param  array<string, string>  $parts
      * @param  list<string>  $supports
      * @param  array{css?: list<string>, js?: list<string>}  $assets
+     * @param  list<string>  $styles
      */
     public function __construct(
         public string $type,
@@ -36,6 +37,8 @@ final readonly class WidgetDefinition
         public ?Closure $migrator = null,
         public ?string $elementorType = null,
         public bool $locked = false,
+        public array $styles = [],
+        public ?string $script = null,
     ) {}
 
     public static function fromBlockDefinition(BlockDefinition $block): self
@@ -109,6 +112,8 @@ final readonly class WidgetDefinition
             migrator: $this->migrator,
             elementorType: $this->elementorType,
             locked: $locked,
+            styles: $this->styles,
+            script: $this->script,
         );
     }
 
@@ -131,6 +136,8 @@ final readonly class WidgetDefinition
             'parts' => $this->parts,
             'supports' => $this->supports,
             'assets' => $this->assets,
+            'styles' => $this->styles,
+            'script' => $this->script,
             'elementor_type' => $this->elementorType,
             'controls' => $this->controls,
             'settings_schema' => $this->controls,

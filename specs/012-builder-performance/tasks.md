@@ -1,6 +1,6 @@
 # Tasks: SPEC-012 (مسیرها نسبت به `novera-core/`)
 - [x] T01: fixture صفحه‌ی مرجع و تست `tests/Feature/PageBuilder/PerformanceBudgetTest.php` (حجم gzip، تعداد عنصر، URL خارجی، تعداد query). عدد فعلی را ثبت کن.
-- [ ] T02: `styles`/`script` در `app/PageBuilder/Domain/WidgetDefinition.php`؛ مهاجرت قاعده‌های `baseBlockRules()` به تعریف ویجت‌ها.
+- [x] T02: `styles`/`script` در `app/PageBuilder/Domain/WidgetDefinition.php`؛ مهاجرت قاعده‌های `baseBlockRules()` به تعریف ویجت‌ها.
 - [ ] T03: CSS به فایل hashدار؛ پاک‌سازی فایل قدیمی هنگام انتشار؛ fallback داخلی اگر storage link نبود.
 - [ ] T04: بارگذاری JS به تفکیک ویجت در `vite.config.js` و layout تم‌ها.
 - [ ] T05: کوچک‌کردن DOM رندرها (`CompilerService`, `ExtendedCoreBlocks`, `FreeExtraWidgets`)؛ snapshot test.

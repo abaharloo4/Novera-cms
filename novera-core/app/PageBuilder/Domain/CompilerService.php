@@ -14,7 +14,7 @@ final class CompilerService
 
     /**
      * @param  array<string, mixed>  $document
-     * @return array{html: string, css: string, dynamic_slots: array<string, array<string, mixed>>, content_hash: string}
+     * @return array{html: string, css: string, dynamic_slots: array<string, array<string, mixed>>, content_hash: string, used_types: list<string>, scripts: list<string>}
      */
     public function compile(array $document, bool $allowCustomCss = false, bool $previewMode = false): array
     {
@@ -24,13 +24,16 @@ final class CompilerService
         $tabletRules = [];
         $mobileRules = [];
         $dynamicSlots = [];
+        $usedTypes = [];
+        $widgetStyles = [];
+        $usedScripts = [];
         $htmlParts = [];
 
         /** @var list<array<string, mixed>> $sections */
         $sections = $validated['sections'];
 
         foreach ($sections as $section) {
-            $htmlParts[] = $this->compileNode($section, $desktopRules, $tabletRules, $mobileRules, $dynamicSlots, $allowCustomCss, $previewMode);
+            $htmlParts[] = $this->compileNode($section, $desktopRules, $tabletRules, $mobileRules, $dynamicSlots, $allowCustomCss, $previewMode, $usedTypes, $widgetStyles, $usedScripts);
         }
 
         $html = implode("\n", $htmlParts);
@@ -38,7 +41,7 @@ final class CompilerService
         $docMeta = is_array($validated['meta'] ?? null) ? $validated['meta'] : [];
         $breakpoints = $this->resolveBreakpoints($docMeta);
         $rootRule = $this->styleCompiler->compileRootTokens($docMeta);
-        $baseRules = $this->baseBlockRules($html, $breakpoints);
+        $baseRules = array_merge(array_values($widgetStyles), $this->baseBlockRules($html, $breakpoints));
         $cssParts = array_merge($rootRule !== '' ? [$rootRule] : [], $baseRules, $desktopRules);
         if ($tabletRules !== []) {
             $cssParts[] = "@media (max-width: {$breakpoints['tablet']}px) {\n".implode("\n", $tabletRules)."\n}";
@@ -58,6 +61,8 @@ final class CompilerService
             'css' => $css,
             'dynamic_slots' => $dynamicSlots,
             'content_hash' => hash('sha256', $hashHtml."\n".$css),
+            'used_types' => array_keys($usedTypes),
+            'scripts' => array_keys($usedScripts),
         ];
     }
 
@@ -67,6 +72,9 @@ final class CompilerService
      * @param  list<string>  $tabletRules
      * @param  list<string>  $mobileRules
      * @param  array<string, array<string, mixed>>  $dynamicSlots
+     * @param  array<string, true>  $usedTypes
+     * @param  array<string, string>  $widgetStyles
+     * @param  array<string, true>  $usedScripts
      */
     private function compileNode(
         array $node,
@@ -76,6 +84,9 @@ final class CompilerService
         array &$dynamicSlots,
         bool $allowCustomCss,
         bool $previewMode,
+        array &$usedTypes,
+        array &$widgetStyles,
+        array &$usedScripts,
     ): string {
         $id = is_string($node['id'] ?? null) ? $node['id'] : 'node';
         $type = is_string($node['type'] ?? null) ? $node['type'] : '';
@@ -147,6 +158,14 @@ final class CompilerService
             return sprintf('<div class="nb-placeholder %s" data-missing-block="%s"></div>', $combinedClass, e($type));
         }
 
+        $usedTypes[$type] = true;
+        foreach ($widget->styles as $rule) {
+            $widgetStyles[$rule] = $rule;
+        }
+        if ($widget->script !== null && $widget->script !== '') {
+            $usedScripts[$widget->script] = true;
+        }
+
         if ($widget->isDynamic) {
             $dynamicSlots[$id] = [
                 'type' => $type,
@@ -166,7 +185,7 @@ final class CompilerService
                 if (is_array($child)) {
                     /** @var array<string, mixed> $childArray */
                     $childArray = $child;
-                    $parts[] = $this->compileNode($childArray, $desktopRules, $tabletRules, $mobileRules, $dynamicSlots, $allowCustomCss, $previewMode);
+                    $parts[] = $this->compileNode($childArray, $desktopRules, $tabletRules, $mobileRules, $dynamicSlots, $allowCustomCss, $previewMode, $usedTypes, $widgetStyles, $usedScripts);
                 }
             }
             $childrenHtml = implode("\n", $parts);
@@ -237,35 +256,8 @@ final class CompilerService
         $rules = [];
         $desktopMin = $breakpoints['tablet'] + 1;
         $tabletMin = $breakpoints['mobile'] + 1;
-        if (str_contains($html, 'nb-video-el')) {
-            $rules[] = '.nb-video-el { inline-size: 100%; border-radius: 8px; }';
-        }
-        if (str_contains($html, 'nb-icon ')) {
-            $rules[] = '.nb-icon { display: inline-flex; align-items: center; justify-content: center; }';
-        }
-        if (str_contains($html, 'nb-icon-list')) {
-            $rules[] = '.nb-icon-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }';
-        }
-        if (str_contains($html, 'nb-embed') || str_contains($html, 'nb-aparat')) {
-            $rules[] = '.nb-embed iframe, .nb-aparat iframe { inline-size: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 8px; }';
-        }
         if (str_contains($html, 'nb-grid')) {
             $rules[] = '.nb-grid { display: grid; gap: 24px; }';
-        }
-        if (str_contains($html, 'nb-image-carousel')) {
-            $rules[] = '.nb-image-carousel { position: relative; overflow: hidden; } .nb-carousel-track { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; } .nb-carousel-slide { flex: 0 0 auto; scroll-snap-align: start; } .nb-carousel-slide img { display: block; max-inline-size: 100%; border-radius: 8px; }';
-        }
-        if (str_contains($html, 'nb-audio')) {
-            $rules[] = '.nb-audio audio { inline-size: 100%; }';
-        }
-        if (str_contains($html, 'nb-text-path')) {
-            $rules[] = '.nb-text-path svg { inline-size: 100%; block-size: auto; } .nb-text-path-stroke { stroke: transparent; } .nb-text-path-visible .nb-text-path-stroke { stroke: currentColor; stroke-opacity: 0.35; }';
-        }
-        if (str_contains($html, 'nb-rich-dropcap')) {
-            $rules[] = '.nb-rich-dropcap p:first-of-type::first-letter { font-size: 2.5em; font-weight: 700; line-height: 1; padding-inline-end: 0.15em; }';
-        }
-        if (str_contains($html, 'nb-read-more')) {
-            $rules[] = '.nb-read-more { display: inline-block; font-weight: 600; }';
         }
         if (str_contains($html, 'nb-hide-desktop')) {
             $rules[] = "@media (min-width: {$desktopMin}px) { .nb-hide-desktop { display: none !important; } }";

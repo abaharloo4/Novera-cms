@@ -129,6 +129,7 @@ final class ExtendedCoreBlocks
                 return "<div class=\"nb-tabs {$class}\" data-nv-tabs><div role=\"tablist\">".implode('', $btns).'</div>'.implode('', $panels).'</div>';
             },
             elementorType: 'tabs',
+            script: 'resources/js/tabs.js',
         ));
 
         $registry->registerWidget(new WidgetDefinition(
