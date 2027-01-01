@@ -131,8 +131,8 @@ it('publishes the newly supplied document on first and second publish requests',
     $permissions = ['builder.edit', 'builder.publish'];
     foreach ($permissions as $perm) {
         $p = Permission::query()->firstOrCreate(
-            ['slug' => $perm],
-            ['name' => $perm, 'module' => 'builder'],
+            ['name' => $perm],
+            ['module' => 'builder', 'label' => $perm],
         );
         $role->permissions()->syncWithoutDetaching([$p->id]);
     }

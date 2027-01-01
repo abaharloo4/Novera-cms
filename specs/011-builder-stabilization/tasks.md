@@ -4,7 +4,7 @@
 - [x] T01 (FR-STB-09): در ریشه‌ی مخزن `git checkout fc95eff -- novera-specs`. فایل‌های `00-overview`…`07-elementor-import` جدید را به `specs/010-builder-elementor-parity/parity/` منتقل کن.
 - [x] T02 (01): تست `tests/Feature/ThemesAndPlugins/PluginWebBootTest.php`: با دیتابیس فایلی/MySQL که جدول `plugins` و یک افزونه‌ی active دارد، برنامه‌ی تازه boot شود و providerش load شده باشد. `Model::unsetConnectionResolver()` قبل از boot تا حالت وب شبیه‌سازی شود.
 - [x] T03 (01): اصلاح `app/Plugins/PluginsServiceProvider.php`. manifest نمونه باید `providers` و capabilityهای `core.providers.register`, `core.routes.register` داشته باشد؛ route از طریق `ExtensionRegistry` ثبت شود.
-- [ ] T04 (08): دو تست fail روی MariaDB به خاطر `permissions.slug`؛ ستون درست `name` است. تست را اصلاح کن.
+- [x] T04 (08): دو تست fail روی MariaDB به خاطر `permissions.slug`؛ ستون درست `name` است. تست را اصلاح کن.
 - [ ] T05 (02): تست HTTP برای `POST /admin/builder/import/elementor` (انتظار 201). در `ElementorImportController.php` فراخوانی را به `create(title:, docType:, locale:, initialPayload:, authorId:)` تغییر بده.
 - [ ] T06 (02): دکمه‌ی «وارد کردن از Elementor» در `resources/builder/` (انتخاب فایل، جهت RTL/LTR، پیش‌نمایش گزارش، تأیید، رفتن به سند).
 - [ ] T07 (03): تست و component تب در `resources/js/` برای `[data-nv-tabs]`: `aria-selected`، `hidden`، کلیدهای چپ/راست با رعایت RTL. چند ویجت تب در یک صفحه مستقل باشند.

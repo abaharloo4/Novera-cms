@@ -48,7 +48,7 @@ it('compiles core blocks without inline style attributes and enforces embed allo
 it('serves server-rendered preview matching published output, revisions, restore, and unpublish', function (): void {
     $role = Role::query()->firstOrCreate(['slug' => 'builder-free-test'], ['name' => 'Builder Free Test']);
     foreach (['builder.edit', 'builder.publish'] as $slug) {
-        $perm = Permission::query()->firstOrCreate(['slug' => $slug], ['name' => $slug, 'module' => 'builder']);
+        $perm = Permission::query()->firstOrCreate(['name' => $slug], ['module' => 'builder', 'label' => $slug]);
         $role->permissions()->syncWithoutDetaching([$perm->id]);
     }
     $user = User::factory()->create();
