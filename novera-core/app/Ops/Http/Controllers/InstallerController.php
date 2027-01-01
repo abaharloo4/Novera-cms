@@ -75,12 +75,14 @@ final class InstallerController extends Controller
         ]);
 
         try {
+            // Switch active DB connection in-process and verify before migrating
+            $connection = (string) $validated['db_connection'];
+            $resolvedDatabase = $this->configureRuntimeDatabase($connection, $validated);
+            $validated['db_database'] = $resolvedDatabase;
+
             // Write .env safely and generate APP_KEY if empty
             $this->writeEnv($validated);
 
-            // Switch active DB connection in-process and verify before migrating
-            $connection = (string) $validated['db_connection'];
-            $this->configureRuntimeDatabase($connection, $validated);
             DB::purge($connection);
             DB::connection($connection)->getPdo();
 
@@ -117,7 +119,7 @@ final class InstallerController extends Controller
     /**
      * @param  array<string, string|null>  $data
      */
-    private function configureRuntimeDatabase(string $connection, array $data): void
+    private function configureRuntimeDatabase(string $connection, array $data): string
     {
         config(['database.default' => $connection]);
 
@@ -126,7 +128,7 @@ final class InstallerController extends Controller
             if ($rawPath === ':memory:') {
                 config(["database.connections.{$connection}.database" => ':memory:']);
 
-                return;
+                return ':memory:';
             }
 
             if (str_contains($rawPath, '..') || str_contains($rawPath, "\0")) {
@@ -143,16 +145,19 @@ final class InstallerController extends Controller
             }
             config(["database.connections.{$connection}.database" => $dbPath]);
 
-            return;
+            return $dbPath;
         }
 
+        $databaseName = (string) $data['db_database'];
         config([
             "database.connections.{$connection}.host" => (string) ($data['db_host'] ?? '127.0.0.1'),
             "database.connections.{$connection}.port" => (string) ($data['db_port'] ?? ($connection === 'pgsql' ? '5432' : '3306')),
-            "database.connections.{$connection}.database" => (string) $data['db_database'],
+            "database.connections.{$connection}.database" => $databaseName,
             "database.connections.{$connection}.username" => (string) ($data['db_username'] ?? ''),
             "database.connections.{$connection}.password" => (string) ($data['db_password'] ?? ''),
         ]);
+
+        return $databaseName;
     }
 
     /**
@@ -163,8 +168,12 @@ final class InstallerController extends Controller
         $envPath = base_path('.env');
         $examplePath = base_path('.env.example');
 
-        if (! is_file($envPath) && is_file($examplePath)) {
-            copy($examplePath, $envPath);
+        if (! is_file($envPath)) {
+            if (is_file($examplePath)) {
+                copy($examplePath, $envPath);
+            } else {
+                file_put_contents($envPath, '');
+            }
         }
 
         $values = [
