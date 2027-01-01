@@ -192,7 +192,7 @@ it('scopes and sanitizes custom_css only when explicitly allowed and sanitizes c
             'meta' => [
                 'custom_css_id' => 'hero" onclick="alert(1)',
                 'custom_classes' => 'hero-box bad!class <script>',
-                'custom_css' => "selector { color: #111521; } @import url(https://evil.test/x.css); selector:hover { background: expression(alert(1)); }</style>",
+                'custom_css' => 'selector { color: #111521; } @import url(https://evil.test/x.css); selector:hover { background: expression(alert(1)); }</style>',
             ],
             'children' => [],
         ]],

@@ -265,7 +265,7 @@ final class ElementorJsonImporter
         $fieldMap = self::WIDGET_FIELD_MAP[$noveraType] ?? [];
 
         foreach ($rawSettings as $key => $val) {
-            if (! is_string($key) || str_starts_with($key, '_') || str_ends_with($key, '_tablet') || str_ends_with($key, '_mobile') || str_ends_with($key, '_hover')) {
+            if (str_starts_with($key, '_') || str_ends_with($key, '_tablet') || str_ends_with($key, '_mobile') || str_ends_with($key, '_hover')) {
                 continue;
             }
             $targetKey = $fieldMap[$key] ?? $key;

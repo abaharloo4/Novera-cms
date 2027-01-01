@@ -66,7 +66,7 @@ final class ControlSchema
         $normalized = [];
 
         foreach ($rawSchema as $key => $spec) {
-            if (! is_string($key) || $key === '') {
+            if ($key === '') {
                 continue;
             }
 

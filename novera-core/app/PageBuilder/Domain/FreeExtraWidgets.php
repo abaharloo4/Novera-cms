@@ -175,7 +175,7 @@ final class FreeExtraWidgets
                     $dotBtns = [];
                     foreach ($slides as $idx => $_) {
                         $current = $idx === 0 ? ' aria-current="true"' : '';
-                        $dotBtns[] = "<button type=\"button\" class=\"nb-carousel-dot\" aria-label=\"اسلاید ".($idx + 1)."\"{$current}></button>";
+                        $dotBtns[] = '<button type="button" class="nb-carousel-dot" aria-label="اسلاید '.($idx + 1)."\"{$current}></button>";
                     }
                     $dotsHtml = '<div class="nb-carousel-dots" role="tablist">'.implode('', $dotBtns).'</div>';
                 }

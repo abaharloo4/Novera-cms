@@ -147,7 +147,7 @@ it('supports video source merging (aparat, youtube, self), map providers, and FA
             [
                 'id' => 'acc1',
                 'type' => 'accordion',
-                'settings' => ['items' => "سوال؟|پاسخ.", 'open_first' => true, 'faq_schema' => true],
+                'settings' => ['items' => 'سوال؟|پاسخ.', 'open_first' => true, 'faq_schema' => true],
             ],
             [
                 'id' => 'sr1',

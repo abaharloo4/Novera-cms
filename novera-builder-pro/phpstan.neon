@@ -1,6 +1,10 @@
 parameters:
     paths:
         - src/
+    scanFiles:
+        - ../novera-core/app/PageBuilder/Domain/WidgetDefinition.php
+        - ../novera-core/app/PageBuilder/Domain/ControlSchema.php
+        - ../novera-core/app/PageBuilder/Domain/BlockDefinition.php
     level: 6
     parallel:
         maximumNumberOfProcesses: 1
