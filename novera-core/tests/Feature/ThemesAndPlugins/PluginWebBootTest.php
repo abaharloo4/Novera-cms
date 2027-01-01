@@ -21,6 +21,7 @@ it('loads active plugin service provider during fresh web boot when connection r
 
     $previousConnection = getenv('DB_CONNECTION');
     $previousDatabase = getenv('DB_DATABASE');
+    $previousResolver = Model::getConnectionResolver();
 
     try {
         File::ensureDirectoryExists($srcDir);
@@ -111,6 +112,10 @@ SQL);
             putenv('DB_DATABASE='.$previousDatabase);
             $_ENV['DB_DATABASE'] = $previousDatabase;
             $_SERVER['DB_DATABASE'] = $previousDatabase;
+        }
+
+        if ($previousResolver !== null) {
+            Model::setConnectionResolver($previousResolver);
         }
 
         File::deleteDirectory(base_path('extensions/plugins/novera-test'));

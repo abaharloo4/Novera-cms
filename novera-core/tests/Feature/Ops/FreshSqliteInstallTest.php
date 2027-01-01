@@ -13,9 +13,9 @@ it('writes an absolute SQLite path into .env, creates the file, and publishes an
     $sqliteFilename = 'fresh_install_probe.sqlite';
     $expectedSqlitePath = str_replace('\\', '/', database_path($sqliteFilename));
 
-    $previousDefaultConnection = config('database.default');
+    $previousDefaultConnection = (string) config('database.default');
     $previousSqliteDatabase = config('database.connections.sqlite.database');
-    $previousSqlitePdo = DB::connection('sqlite')->getPdo();
+    $previousSqlitePdo = $previousDefaultConnection === 'sqlite' ? DB::connection('sqlite')->getPdo() : null;
     $previousAppKey = config('app.key');
 
     try {
@@ -60,11 +60,14 @@ it('writes an absolute SQLite path into .env, creates the file, and publishes an
             'database.default' => $previousDefaultConnection,
             'database.connections.sqlite.database' => $previousSqliteDatabase,
         ]);
-        if ($previousSqlitePdo->inTransaction()) {
-            $previousSqlitePdo->rollBack();
+        DB::setDefaultConnection($previousDefaultConnection);
+        if ($previousSqlitePdo !== null) {
+            if ($previousSqlitePdo->inTransaction()) {
+                $previousSqlitePdo->rollBack();
+            }
+            DB::connection('sqlite')->setPdo($previousSqlitePdo);
+            DB::connection('sqlite')->setReadPdo($previousSqlitePdo);
         }
-        DB::connection('sqlite')->setPdo($previousSqlitePdo);
-        DB::connection('sqlite')->setReadPdo($previousSqlitePdo);
 
         if ($hadEnv && $envBackup !== null) {
             file_put_contents($envPath, $envBackup);

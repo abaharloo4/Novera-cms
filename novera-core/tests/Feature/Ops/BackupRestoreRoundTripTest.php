@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Ops\Actions\BackupManager;
 use App\Ops\Actions\RestoreManager;
+use Illuminate\Support\Facades\DB;
 
 it('verifies and restores a backup archive created by BackupManager including storage files', function (): void {
     $markerPath = storage_path('app/restore_probe_marker.txt');
@@ -16,8 +17,9 @@ it('verifies and restores a backup archive created by BackupManager including st
     @unlink($tmpDb);
     file_put_contents($sqlitePath, '');
 
-    $previousConnection = config('database.default');
+    $previousConnection = (string) config('database.default');
     $previousDatabase = config('database.connections.sqlite.database');
+    $previousSqlitePdo = $previousConnection === 'sqlite' ? DB::connection('sqlite')->getPdo() : null;
     $zipPath = null;
 
     try {
@@ -46,10 +48,19 @@ it('verifies and restores a backup archive created by BackupManager including st
         expect(is_file($markerPath))->toBeTrue();
         expect(file_get_contents($markerPath))->toBe($markerContent);
     } finally {
+        DB::purge('sqlite');
         config([
             'database.default' => $previousConnection,
             'database.connections.sqlite.database' => $previousDatabase,
         ]);
+        DB::setDefaultConnection($previousConnection);
+        if ($previousSqlitePdo !== null) {
+            if ($previousSqlitePdo->inTransaction()) {
+                $previousSqlitePdo->rollBack();
+            }
+            DB::connection('sqlite')->setPdo($previousSqlitePdo);
+            DB::connection('sqlite')->setReadPdo($previousSqlitePdo);
+        }
         @unlink($markerPath);
         @unlink($sqlitePath);
         if (is_string($zipPath) && is_file($zipPath)) {
