@@ -4,10 +4,19 @@
   "version": "1.0.0",
   "core_compat": ">=0.1.0",
   "capabilities": [
+    "core.providers.register",
     "core.routes.register",
     "admin.nav.register",
     "builder.blocks.register",
     "core.permissions.register",
     "theme.slots.register"
+  ],
+  "autoload": {
+    "psr-4": {
+      "Acme\\SampleExt\\": "src/"
+    }
+  },
+  "providers": [
+    "Acme\\SampleExt\\SampleExtServiceProvider"
   ]
 }

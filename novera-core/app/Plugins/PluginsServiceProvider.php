@@ -9,6 +9,7 @@ use App\Core\Contracts\ModuleRegistryInterface;
 use App\PageBuilder\Domain\BlockDefinition;
 use App\PageBuilder\Domain\BlockRegistry;
 use App\Plugins\Registries\ExtensionRegistry;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\ServiceProvider;
 
 final class PluginsServiceProvider extends ServiceProvider
@@ -19,6 +20,10 @@ final class PluginsServiceProvider extends ServiceProvider
         $this->app->singleton(PluginBootstrapper::class, static fn (): PluginBootstrapper => new PluginBootstrapper);
 
         $this->app->booting(function (): void {
+            if (Model::getConnectionResolver() === null && $this->app->bound('db')) {
+                Model::setConnectionResolver($this->app->make('db'));
+            }
+
             $this->app->make(PluginBootstrapper::class)->bootstrap(
                 $this->app,
                 $this->app->make(ExtensionRegistry::class),
