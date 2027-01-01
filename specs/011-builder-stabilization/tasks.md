@@ -5,7 +5,7 @@
 - [x] T02 (01): تست `tests/Feature/ThemesAndPlugins/PluginWebBootTest.php`: با دیتابیس فایلی/MySQL که جدول `plugins` و یک افزونه‌ی active دارد، برنامه‌ی تازه boot شود و providerش load شده باشد. `Model::unsetConnectionResolver()` قبل از boot تا حالت وب شبیه‌سازی شود.
 - [x] T03 (01): اصلاح `app/Plugins/PluginsServiceProvider.php`. manifest نمونه باید `providers` و capabilityهای `core.providers.register`, `core.routes.register` داشته باشد؛ route از طریق `ExtensionRegistry` ثبت شود.
 - [x] T04 (08): دو تست fail روی MariaDB به خاطر `permissions.slug`؛ ستون درست `name` است. تست را اصلاح کن.
-- [ ] T05 (02): تست HTTP برای `POST /admin/builder/import/elementor` (انتظار 201). در `ElementorImportController.php` فراخوانی را به `create(title:, docType:, locale:, initialPayload:, authorId:)` تغییر بده.
+- [x] T05 (02): تست HTTP برای `POST /admin/builder/import/elementor` (انتظار 201). در `ElementorImportController.php` فراخوانی را به `create(title:, docType:, locale:, initialPayload:, authorId:)` تغییر بده.
 - [ ] T06 (02): دکمه‌ی «وارد کردن از Elementor» در `resources/builder/` (انتخاب فایل، جهت RTL/LTR، پیش‌نمایش گزارش، تأیید، رفتن به سند).
 - [ ] T07 (03): تست و component تب در `resources/js/` برای `[data-nv-tabs]`: `aria-selected`، `hidden`، کلیدهای چپ/راست با رعایت RTL. چند ویجت تب در یک صفحه مستقل باشند.
 - [ ] T08 (04): تست HTTP: صفحه‌ی منتشرشده با بلاک form باید `<form` با CSRF و فیلدهای تعریف‌شده داشته باشد. renderer را در `app/PageBuilder/Domain/` بساز و روی `builder.render.slot` ثبت کن. پیام موفق/خطا و honeypot. فرم ناموجود: چیزی چاپ نشود.

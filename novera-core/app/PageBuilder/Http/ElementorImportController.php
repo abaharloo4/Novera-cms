@@ -72,7 +72,7 @@ final class ElementorImportController extends Controller
         }
 
         $authorId = $user->getAuthIdentifier();
-        $document = $this->documents->createDocument(
+        $document = $this->documents->create(
             title: $validated['title'],
             docType: is_string($result['document']['type'] ?? null) ? $result['document']['type'] : 'page',
             locale: $validated['locale'] ?? 'fa',
